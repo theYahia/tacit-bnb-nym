@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { encodeProductionProof, loadProductionArtifact } from '../src/tacit/production-artifacts.ts';
+import { PROOF_WORKER_CSP } from '../src/protected/csp.ts';
+import { ProductionTacitCore } from '../src/tacit/production-core.ts';
+import { makeEvmPoolZk } from '../vendor/tacit/dapp/evm-pool-zk.js';
+import { poseidon2 } from '../vendor/tacit/dapp/vendor/tacit-poseidon.min.js';
+
+test('production artifacts refuse remote URLs before fetch', async () => {
+  let sends = 0;
+  await assert.rejects(loadProductionArtifact('https://remote.invalid/transact.wasm', 'dapp/evm-pool/transact.wasm', 'http://localhost',
+    async () => { sends++; throw new Error('unexpected'); }), /ARTIFACT_SCOPE/);
+  assert.equal(sends, 0);
+});
+test('production artifact HTTP, declared size, actual size and byte tampering fail closed', async () => {
+  for (const response of [new Response(null, { status: 404 }), new Response('x', { headers: { 'content-length': '1' } }), new Response('x')]) {
+    await assert.rejects(loadProductionArtifact('/artifact', 'dapp/evm-pool/transact.wasm', 'http://localhost', async () => response), /ARTIFACT_/);
+  }
+  await assert.rejects(loadProductionArtifact('/artifact', 'dapp/evm-pool/transact_vk.json', 'http://localhost', async () => new Response('bad')), /SHA-256/);
+});
+test('production proof wire preserves snarkjs G2 order and rejects out-of-field coordinates', () => {
+  const proof = { protocol: 'groth16', curve: 'bn128', pi_a: ['1', '2'], pi_b: [['3', '4'], ['5', '6']], pi_c: ['7', '8'] };
+  const wire = encodeProductionProof(proof);
+  assert.deepEqual(Array.from({ length: 8 }, (_, index) => wire[index * 32 + 31]), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.throws(() => encodeProductionProof({ ...proof, pi_a: [(1n << 256n).toString(), '2'] }), /PROOF_ENCODING/);
+});
+test('actual protected production entry imports core and excludes test harness and broad wallet', async () => {
+  const app = await readFile(new URL('../src/protected/app.ts', import.meta.url), 'utf8');
+  const core = await readFile(new URL('../src/tacit/production-core.ts', import.meta.url), 'utf8');
+  const worker = await readFile(new URL('../src/tacit/production-worker.ts', import.meta.url), 'utf8');
+  assert.match(app, /protectedTacit/);
+  assert.match(core, /new Worker\(new URL\('\.\/production-worker\.ts'/);
+  assert.doesNotMatch(app + core + worker, /tacit-browser-core|tacitLocal|evm-pool-wallet|\/rpc|makeGroth16System|tacit-mixer/);
+  assert.match(PROOF_WORKER_CSP, /connect-src 'self'; worker-src 'none'/);
+  assert.match(worker, /curves\.getCurveFromName\('bn128', \{ singleThread: true \}\)/);
+  assert.match(worker, /Reflect\.set\(globalThis, 'curve_bn128'/);
+});
+test('local lifecycle shares production history and witness core without production transport injection', async () => {
+  const local = await readFile(new URL('../scripts/tacit-browser-core.mjs', import.meta.url), 'utf8');
+  const protectedEntry = await readFile(new URL('../src/protected/tacit.ts', import.meta.url), 'utf8');
+  const lifecycle = await readFile(new URL('../src/tacit/protected-lifecycle.ts', import.meta.url), 'utf8');
+  const runtime = await readFile(new URL('../scripts/tacit-local.mjs', import.meta.url), 'utf8');
+  assert.match(local, /new ProductionTacitCore/);
+  assert.match(local, /prover\.history/);
+  assert.doesNotMatch(local, /LOG_ORDER|LOG_MEMO|HISTORY_INCOMPLETE/);
+  assert.match(protectedEntry, /lifecycle\.history\(config/);
+  assert.match(lifecycle, /core\.history\(config/);
+  // The lifecycle is now chain-parameterized (poolChainId '97' | '1337') so the
+  // local gate can qualify chain1337; it must still never inject a transport,
+  // spawn a worker, or reference the disposable local ports/RPC endpoints.
+  assert.doesNotMatch(protectedEntry + lifecycle, /18545|\/rpc|createWorker|setTransport/);
+  assert.match(runtime, /anvil = spawn/);
+  assert.match(runtime, /anvil\.kill\('SIGKILL'\)/);
+  assert.doesNotMatch(runtime, /npm\.cmd run build/);
+  // The relay-as-submitter architecture moved Anvil access out of the browser
+  // bundle: the browser posts relative /rpc, /relay/sign and /relay/submit and
+  // never fetches the Anvil JSON-RPC port directly or submits raw signed bytes.
+  assert.doesNotMatch(local, /fetch\('http:\/\/127\.0\.0\.1:18545'|eth_sendRawTransaction/);
+  assert.match(local, /'\/relay\/submit'|'\/relay\/sign'/);
+  assert.doesNotMatch(runtime, /request\.params\[0\]\.slice|request\.method === 'eth_sendRawTransaction'/);
+});
+
+test('canonical history retains frozen event positions and unchanged zero-output head before later inserts', async () => {
+  const zk = makeEvmPoolZk({ poseidon: poseidon2 });
+  const core = new ProductionTacitCore(() => { throw new Error('NO_WORKER'); });
+  const pool = '0x' + '11'.repeat(20);
+  const blockHash = '0x' + 'aa'.repeat(32);
+  const topic = '0x' + 'bb'.repeat(32);
+  const word = (value: bigint): string => value.toString(16).padStart(64, '0');
+  const event = (pair: readonly bigint[], firstIndex: bigint, root: bigint, transactionIndex: string, logIndex: string) => ({
+    address: pool, removed: false, blockHash, blockNumber: '0x1', transactionHash: '0x' + 'cc'.repeat(32),
+    transactionIndex, logIndex, topics: [topic, '0x' + word(0n), '0x' + word(0n)],
+    data: '0x' + [...pair, firstIndex, root, 0n, 0n, 0n, 0n, 320n, 352n, 0n, 0n].map(word).join(''),
+  });
+  const logs = [event([11n, 12n], 0n, zk.tree([11n, 12n]).root, '0x0', '0x0'),
+    event([0n, 0n], 2n, zk.tree([11n, 12n]).root, '0x1', '0x1'),
+    event([13n, 14n], 2n, zk.tree([11n, 12n, 13n, 14n]).root, '0x2', '0x2')];
+  const config = { pool, fromBlock: '0x0', headSelector: '0x12345678', transactTopic: topic };
+  const read = async (method: string): Promise<unknown> => {
+    if (method === 'eth_getBlockByNumber') return { hash: blockHash, number: '0x1' };
+    if (method === 'eth_getLogs') return logs;
+    if (method === 'eth_call') return '0x' + word(zk.tree([11n, 12n, 13n, 14n]).root) + word(4n);
+    throw new Error('UNEXPECTED_READ');
+  };
+  const canonical = await core.history(config, read, { number: '0x1', hash: blockHash });
+  assert.deepEqual(canonical.leaves, [11n, 12n, 13n, 14n]);
+  assert.equal(canonical.outputs.length, 4);
+  assert.equal(canonical.transacts.length, 3);
+  const exit = canonical.transacts[1];
+  if (exit === undefined) throw new Error('TEST_EXIT');
+  assert.equal(exit.firstIndex, 2n);
+  assert.equal(exit.newRoot, zk.tree([11n, 12n]).root);
+  assert.equal(exit.transactionIndex, '0x1');
+  assert.equal(exit.logIndex, '0x1');
+  assert.equal(Reflect.set(exit, 'logIndex', '0x9'), false);
+  assert.equal(Reflect.set(exit.topics, '0', '0x00'), false);
+  assert.equal(Reflect.set(canonical.transacts, '1', null), false);
+  const original = logs[1];
+  if (original === undefined) throw new Error('TEST_LOG');
+  original.logIndex = '0x9';
+  original.topics[0] = '0x00';
+  assert.equal(exit.logIndex, '0x1');
+  assert.equal(exit.topics[0], topic);
+});
+
+test('canonical zero-output history rejects invented first index, root and duplicate positions', async () => {
+  const zk = makeEvmPoolZk({ poseidon: poseidon2 });
+  const core = new ProductionTacitCore(() => { throw new Error('NO_WORKER'); });
+  const pool = '0x' + '11'.repeat(20), blockHash = '0x' + 'aa'.repeat(32), topic = '0x' + 'bb'.repeat(32);
+  const word = (value: bigint): string => value.toString(16).padStart(64, '0');
+  const base = { address: pool, removed: false, blockHash, blockNumber: '0x1',
+    transactionHash: '0x' + 'cc'.repeat(32), transactionIndex: '0x0', logIndex: '0x0',
+    topics: [topic, '0x' + word(0n), '0x' + word(0n)],
+    data: '0x' + [0n, 0n, 0n, zk.tree([]).root, 0n, 0n, 0n, 0n, 320n, 352n, 0n, 0n].map(word).join('') };
+  for (const [logs, error] of [
+    [[{ ...base, data: base.data.slice(0, 130) + word(2n) + base.data.slice(194) }], /LOG_INDEX/],
+    [[{ ...base, data: base.data.slice(0, 194) + word(1n) + base.data.slice(258) }], /LOG_ROOT/],
+    [[base, base], /LOG_ORDER/],
+  ] satisfies readonly (readonly [readonly typeof base[], RegExp])[]) {
+    await assert.rejects(core.history({ pool, fromBlock: '0x0', headSelector: '0x12345678', transactTopic: topic },
+      async (method): Promise<unknown> => method === 'eth_getLogs' ? logs : method === 'eth_call' ?
+        '0x' + word(zk.tree([]).root) + word(0n) : { hash: blockHash, number: '0x1' }), error);
+  }
+});

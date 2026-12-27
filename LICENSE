@@ -1,0 +1,17 @@
+Tacit + Nym Private Payouts Prototype (bnb-nym-demo)
+Copyright (c) 2026 Timur Mamatov
+
+This combined work is distributed under the GNU General Public License v3.0
+(GPL-3.0-only) because the browser proof worker bundles GPL-3.0 components
+(snarkjs / iden3) and Tornado-derived ZK circuit artifacts.
+
+See the full text of the GNU General Public License v3.0 in ./COPYING, and
+per-component upstream licenses, copyrights, and provenance disclaimers in
+./THIRD_PARTY_NOTICES.md.
+
+PROTOTYPE / TESTNET DISCLAIMER:
+This software is an experimental testnet prototype provided "AS IS", without
+warranty of any kind. The vendored ZK proving key (vendor/tacit/dapp/evm-pool/
+transact_final.zkey) is included strictly for demo/testnet testing without an
+independent trusted-setup ceremony attestation. Do NOT use on mainnet or with
+real funds.

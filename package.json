@@ -1,0 +1,31 @@
+{
+  "name": "bnb-nym-demo",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
+    "test:ui": "node --experimental-strip-types --test tests/tacit-ui-wallet.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "build:local": "vite build --mode local-integration",
+    "local:serve": "node --experimental-strip-types scripts/tacit-local-launcher.mjs dist-local",
+    "local:gate": "node --experimental-strip-types scripts/tacit-local-ui-gate.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "live:preflight": "node --experimental-strip-types scripts/live-preflight.ts",
+    "live:bypass": "node --experimental-strip-types scripts/live-bypass.ts",
+    "bsc97:init": "node --experimental-strip-types scripts/bsc97-tacit-deploy.mjs init",
+    "bsc97:run": "node --experimental-strip-types scripts/bsc97-tacit-deploy.mjs run",
+    "bsc97:bench": "node --experimental-strip-types scripts/bsc97-3flow-benchmark.mjs",
+    "tacit:verify": "node --experimental-strip-types scripts/tacit-verify.ts"
+  },
+  "dependencies": { "@nymproject/mix-fetch": "3.1.2" },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "playwright": "1.57.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

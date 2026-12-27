@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-local/
+dist-ux-preview/
+evidence/
+docs/plans/
+PLAN-FULL-PRODUCT-AND-GITHUB.md
+.env*
+*.log
+*.raw-network.json
+test-results/
+private/

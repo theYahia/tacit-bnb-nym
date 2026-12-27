@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tacit">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16211a"/>
+      <stop offset="1" stop-color="#070a08"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ddfaa0"/>
+      <stop offset="0.55" stop-color="#c9ef65"/>
+      <stop offset="1" stop-color="#9bd76e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.32" cy="0.26" r="0.9">
+      <stop offset="0" stop-color="#c9ef65" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#c9ef65" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="16" fill="url(#glow)"/>
+  <rect x="0.6" y="0.6" width="62.8" height="62.8" rx="15.4" fill="none" stroke="#c9ef65" stroke-opacity="0.38" stroke-width="1.2"/>
+  <circle cx="32" cy="32" r="15.5" fill="url(#coin)"/>
+  <circle cx="32" cy="32" r="15.5" fill="none" stroke="#070a08" stroke-opacity="0.22" stroke-width="1"/>
+  <path d="M32 22.6a4.6 4.6 0 0 1 4.6 4.6v2.5h-9.2v-2.5a4.6 4.6 0 0 1 4.6-4.6Z" fill="#070a08"/>
+  <path d="M38.9 31.6a2.5 2.5 0 0 0-2.5-2.5h-8.8a2.5 2.5 0 0 0-2.5 2.5v10.7a2.5 2.5 0 0 0 2.5 2.5h8.8a2.5 2.5 0 0 0 2.5-2.5V31.6Z" fill="#070a08"/>
+</svg>

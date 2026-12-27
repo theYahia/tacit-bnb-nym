@@ -1,0 +1,69 @@
+{
+  "schema": "tacit-bsc97-live-e2e/1",
+  "completedAt": "2026-12-27T18:31:55.255Z",
+  "chainId": 97,
+  "rpc": "https://bsc-testnet-rpc.publicnode.com",
+  "route": "browser-nym-mixnet-only",
+  "browserDirectRpcAttempts": 0,
+  "contracts": {
+    "verifier": "0x8961390716dcac383e7a2fe5fa7565bd5967effa",
+    "verifierUrl": "https://testnet.bscscan.com/address/0x8961390716dcac383e7a2fe5fa7565bd5967effa",
+    "pool": "0x1ec65568986f5379a4e9f41696fda1849e4cbaf3",
+    "poolUrl": "https://testnet.bscscan.com/address/0x1ec65568986f5379a4e9f41696fda1849e4cbaf3",
+    "deployBlock": "0x8ff90f1",
+    "headSelector": "0x8f7dcfa3",
+    "transactTopic": "0xdf0ed29e998ac2f2ff0f0516cb9c1b95af189e00d55af3764b95bdd2a835e53a"
+  },
+  "txs": {
+    "deployVerifier": {
+      "hash": "0xe7283a60923e2ecafd28479b1f29843dfa0055cbd53de241b02385395b6e5e42",
+      "url": "https://testnet.bscscan.com/tx/0xe7283a60923e2ecafd28479b1f29843dfa0055cbd53de241b02385395b6e5e42",
+      "blockNumber": "0x8ff90e1",
+      "blockHash": "0xd6a2862f78bbc920e30daea7f0463cf6ca1b6b2c0c03dd13de521e6ef67aa68d",
+      "gasUsed": "0x9d9ae",
+      "valueWei": "0"
+    },
+    "deployPool": {
+      "hash": "0xddb2caf78211a9d740e476040bd4151616f2ec0ca44fb1681b2b28678b3c0f0b",
+      "url": "https://testnet.bscscan.com/tx/0xddb2caf78211a9d740e476040bd4151616f2ec0ca44fb1681b2b28678b3c0f0b",
+      "blockNumber": "0x8ff90f1",
+      "blockHash": "0x361aec5fb6f8513f7f5d350e5d85ff8f71abc0237597ae6a89549f3b79a965d7",
+      "gasUsed": "0xc8fc9",
+      "valueWei": "0"
+    },
+    "deposit": {
+      "hash": "0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f",
+      "url": "https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f",
+      "blockNumber": "0x8ff91c2",
+      "blockHash": "0x7934ea2a590c8b29913c08d69ebfc3e090635f80f8ad7dc4cd7fe015a0e87285",
+      "gasUsed": "0x4fee7",
+      "valueWei": "1000000000000000"
+    },
+    "privatePayment": {
+      "hash": "0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe",
+      "url": "https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe",
+      "blockNumber": "0x8ff91e5",
+      "blockHash": "0xf1e59ca926acce475bc74e6ed36d5e3a1508ea121da608a69096d6676153a40d",
+      "gasUsed": "0x560b0",
+      "valueWei": "0"
+    },
+    "publicWithdraw": {
+      "hash": "0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139",
+      "url": "https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139",
+      "blockNumber": "0x8ff921b",
+      "blockHash": "0x596aa783cdb2de0a77a6fde30922684d7285842ad4d45a98acdb9fef2fa90d91",
+      "gasUsed": "0x576bb",
+      "valueWei": "0"
+    }
+  },
+  "amounts": {
+    "depositWei": "1000000000000000",
+    "privatePayWei": "300000000000000",
+    "aliceChangeWei": "700000000000000",
+    "bobWithdrawWei": "300000000000000"
+  },
+  "exitRecipient": "0x1eb61ec0b51e87a880bc3b7ca162216bf17f9fd4",
+  "exitRecipientBalanceWei": "300000000000000",
+  "totalGasSpentWei": "253943690000000",
+  "secretHandling": "No private keys, identities, notes, witnesses or raw signed bytes are included."
+}

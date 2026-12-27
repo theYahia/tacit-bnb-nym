@@ -22,6 +22,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck
         run: npm run typecheck
+      - name: Node socket egress audit
+        run: npm run audit:sockets
       - name: Unit and protocol tests
         run: npm test
       - name: Production build (dist/)

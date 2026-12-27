@@ -1,0 +1,50 @@
+{
+  "runId": "2026-12-27T18-59-17-413Z",
+  "browser": "159.0.8154.112",
+  "schema": 1,
+  "evidence": "live-browser",
+  "startedUtc": "2026-12-27T18:59:18.303Z",
+  "sdk": "3.1.2",
+  "coverTraffic": true,
+  "poissonTraffic": true,
+  "probes": [
+    {
+      "route": "direct",
+      "target": "rpc",
+      "utc": "2026-12-27T18:59:18.304Z",
+      "elapsedMs": 803.6000000014901,
+      "status": "passed",
+      "value": "0x61"
+    },
+    {
+      "route": "direct",
+      "target": "echo",
+      "utc": "2026-12-27T18:59:19.107Z",
+      "elapsedMs": 1079.699999999255,
+      "status": "passed",
+      "value": "[redacted]"
+    },
+    {
+      "route": "mixnet",
+      "target": "rpc",
+      "utc": "2026-12-27T18:59:35.755Z",
+      "elapsedMs": 22721.60000000149,
+      "status": "passed",
+      "value": "0x61"
+    },
+    {
+      "route": "mixnet",
+      "target": "echo",
+      "utc": "2026-12-27T18:59:58.476Z",
+      "elapsedMs": 16687,
+      "status": "passed",
+      "value": "[redacted]"
+    }
+  ],
+  "tunnel": {
+    "details": "Private SDK log; tunnel readiness is not independent routing proof"
+  },
+  "gate": "passed",
+  "limitation": "Read-only viability only. Direct baseline is intentional. No pool, transactions, bypass proof, exit-IP correlation or three-flow latency evidence yet.",
+  "echoIpsDiffer": true
+}

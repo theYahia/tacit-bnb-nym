@@ -2,7 +2,28 @@
 
 This report documents live routing, bypass prevention, IP-separation, and 3-flow latency measurements for **Tacit × Nym** on BNB Smart Chain Testnet (`chainId: 97` / `0x61`), executed on **2026-12-27** using **`@nymproject/mix-fetch` v3.1.2** (`forceTls: true`, `disableCoverTraffic: false`, `disablePoissonTraffic: false`) inside Chromium `159.0.8154.112` on Linux.
 
-All measurements were produced directly against our live deployed **`TacitEvmPool`** on BSC Testnet (`0x1ec65568986f5379a4e9f41696fda1849e4cbaf3`) with **zero mocked responses** and **zero direct RPC fallback**. Raw IP addresses, private keys, notes, and witnesses are never printed or committed.
+All measurements were produced directly against our live deployed, Sourcify-verified **`TacitEvmPool`** on BSC Testnet (`0x1ec65568986f5379a4e9f41696fda1849e4cbaf3`) with **zero mocked responses** and **zero direct RPC fallback**. Raw IP addresses, private keys, notes, and witnesses are never printed or committed.
+
+### Verifiable Public Evidence Files (`reports/`)
+
+Every metric below is backed by a redacted, commit-tracked JSON artifact in [`reports/`](./reports/):
+
+- [`reports/live-preflight-2026-12-27.json`](./reports/live-preflight-2026-12-27.json) — Live Direct vs Nym preflight (`gate: passed`, `echoIpsDiffer: true`)
+- [`reports/live-bypass-2026-12-27.json`](./reports/live-bypass-2026-12-27.json) — 4-context bypass prevention & HTTP CSP proof (`gate: passed`, `3/3` echo diff, `0` direct responses, `0` fallback attempts)
+- [`reports/bsc97-live-e2e-2026-12-27.json`](./reports/bsc97-live-e2e-2026-12-27.json) — Full 5-tx BSC97 deploy + Deposit → Private Send → Public Exit broadcast 100% via Nym (`browserDirectRpcAttempts: 0`)
+- [`reports/bsc97-3flow-benchmark-2026-12-27.json`](./reports/bsc97-3flow-benchmark-2026-12-27.json) — 66-execution Direct vs Nym 3-flow latency benchmark (`60/60` warm PASS, `0` direct leaks)
+
+### Official Nym Track Requirement Matrix (`NYM-01` .. `NYM-07`)
+
+| ID | Requirement | Weight | Status | Verifiable Evidence |
+|---|---|---:|:---:|---|
+| **NYM-01** | BNB Chain dApp working end-to-end on BNB Chain | 25% | **PASS** | Live Sourcify-verified `TransactVerifier` + `TacitEvmPool` on BSC Testnet (chain 97); 5 real txs (`deposit`, `privatePayment`, `publicWithdraw`) in [`reports/bsc97-live-e2e-2026-12-27.json`](./reports/bsc97-live-e2e-2026-12-27.json); interactive `/bsc97.html` + 14/14 local Anvil gate. |
+| **NYM-02** | Route application network traffic through real Nym mixnet | 30% | **PASS** | `@nymproject/mix-fetch` v3.1.2 (`forceTls: true`, cover traffic & Poisson timing ON); 0 direct RPC across all 5 live BSC97 txs and 66 benchmark runs; real-time `PerformanceObserver` traffic auditor on `/bsc97.html`. |
+| **NYM-03** | Outbound-flow inventory & every clearnet exception explained | 30% / 25% | **PASS** | Section 1 below (static origin, `validator.nymtech.net`, encrypted `wss:` gateway, labeled `/` diagnostic baseline; 0 telemetry/fonts/MetaMask RPC leaks). |
+| **NYM-04** | Same-service echo IP comparison with and without mixnet | 25% | **PASS** | Section 2 below — `3/3` differing pairs in both `live:bypass` and `bsc97:bench` (`api64.ipify.org`, raw IPs redacted). |
+| **NYM-05** | Bypass detection / prevention negative control | 25% | **PASS** | Section 3 below — 3 independent layers: JS `fetch`/`XHR` guard (`0` attempts), pure HTTP CSP without JS guard (`0` direct responses while Nym succeeds), offline tunnel latch (`0` fallback attempts) + Node `node:diagnostics_channel` socket audit (`npm run audit:sockets`). |
+| **NYM-06** | Latency comparison across ≥3 real application flows | 25% | **PASS** | Section 4 below — 66 executions across `POOL_HISTORY`, `POOL_RECOVERY_READ_ONLY`, `POOL_RECEIPT_CONFIRMATION` (`60/60` warm PASS, alternating order, cold pair excluded). |
+| **NYM-07** | Use of the BNB stack | 20% | **PASS** | Verified Solidity contracts ([`contracts/`](./contracts/)), Sourcify match (`63939985` / `63939986`), BSC Testnet JSON-RPC (`0x61`), EIP-155 signing, EIP-55 addresses, canonical receipt/log verification, client-side Groth16 BN254 prover. |
 
 ---
 
@@ -104,8 +125,8 @@ Measured live against our deployed **`TacitEvmPool`** (`0x1ec65568986f5379a4e9f4
 
 All 5 transactions below were signed offline (EIP-155, chain 97) and **broadcast exclusively through the live Nym mixnet** inside a CSP-protected Chromium context (`browserDirectRpcAttempts: 0`, total gas spent `0.00025394 tBNB`):
 
-- **`TransactVerifier`** (Groth16 BN254): [`0x8961390716dcac383e7a2fe5fa7565bd5967effa`](https://testnet.bscscan.com/address/0x8961390716dcac383e7a2fe5fa7565bd5967effa)
-- **`TacitEvmPool`** (Native tBNB Shielded Pool): [`0x1ec65568986f5379a4e9f41696fda1849e4cbaf3`](https://testnet.bscscan.com/address/0x1ec65568986f5379a4e9f41696fda1849e4cbaf3)
+- **`TransactVerifier`** (Groth16 BN254, **Sourcify Verified** `matchId: 63939985`): [`0x8961390716dcac383e7a2fe5fa7565bd5967effa`](https://testnet.bscscan.com/address/0x8961390716dcac383e7a2fe5fa7565bd5967effa#code) · [Sourcify](https://repo.sourcify.dev/97/0x8961390716DCaC383e7A2FE5FA7565bd5967efFa)
+- **`TacitEvmPool`** (Native tBNB Shielded Pool, **Sourcify Verified** `matchId: 63939986`): [`0x1ec65568986f5379a4e9f41696fda1849e4cbaf3`](https://testnet.bscscan.com/address/0x1ec65568986f5379a4e9f41696fda1849e4cbaf3#code) · [Sourcify](https://repo.sourcify.dev/97/0x1ec65568986F5379a4e9F41696fdA1849E4CBaF3)
 
 | Step | Action | Block | Gas Used | BscScan Testnet Transaction |
 |---|---|---:|---:|---|
@@ -128,6 +149,7 @@ npm test                                    # 515+ unit/protocol/UI tests
 npm run live:preflight -- --chain-id 97     # Direct vs Nym preflight (read-only)
 npm run live:bypass -- --chain-id 97        # JS guard + HTTP CSP + offline fail-closed + 3/3 echo
 npm run bsc97:bench -- --pairs 10           # 66-execution 3-flow Direct vs Nym benchmark
+npm run audit:sockets                       # Node diagnostics_channel 0-socket leak check
 npm run local:gate                          # 14-step local Anvil E2E wallet gate
 ```
 

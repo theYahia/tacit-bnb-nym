@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "runId": "2026-12-27T18-25-15-938Z",
+  "evidence": "live-browser",
+  "chainId": 97,
+  "gate": "passed",
+  "httpPolicyMatched": true,
+  "controls": {
+    "baseline": {
+      "rpc": true,
+      "echo": true
+    },
+    "guard": {
+      "fetchBlocked": true,
+      "xhrBlocked": true
+    },
+    "mobileFits": true,
+    "guardAbsent": true,
+    "csp": {
+      "fetchRejected": true,
+      "xhrRejected": true,
+      "rpcViolation": true,
+      "echoViolation": true
+    },
+    "nymSamePolicy": {
+      "chain97": true,
+      "echoReceived": true
+    },
+    "echoComparison": {
+      "pairs": 3,
+      "differingPairs": 3,
+      "exitIdentityCorrelation": "unverified",
+      "threeApplicationFlows": false
+    },
+    "tunnelFailure": {
+      "firstRejected": true,
+      "secondRejected": true,
+      "state": "failed"
+    },
+    "productionPreviewHeader": true,
+    "network": {
+      "baseline": {
+        "destinationAttempts": 4,
+        "destinationResponses": 4,
+        "successfulDestinationResponses": 4,
+        "cspFailures": 0
+      },
+      "guard": {
+        "destinationAttempts": 0,
+        "destinationResponses": 0,
+        "successfulDestinationResponses": 0,
+        "cspFailures": 0
+      },
+      "csp-only": {
+        "destinationAttempts": 1,
+        "destinationResponses": 0,
+        "successfulDestinationResponses": 0,
+        "cspFailures": 1
+      },
+      "tunnel-failure": {
+        "destinationAttempts": 0,
+        "destinationResponses": 0,
+        "successfulDestinationResponses": 0,
+        "cspFailures": 0
+      }
+    },
+    "noDirectResponses": true,
+    "noFallbackAttempts": true
+  },
+  "rawSha256": "fd45888489550aaebfbbe1e497ffebbf2a2ee61a327c7a3fa14c902e32fd3f0d",
+  "limitation": "Read-only controls, not full pool proof. No mocked responses. Raw logs retained outside OneDrive. Edge may emit only one CDP loadingFailed for two DOM connect-src violations; both exact destinations and zero direct responses are required. Broad encrypted WSS gateway allowance is a bootstrap exception. File is append-only by exclusive create, not tamper-proof storage."
+}

@@ -38,6 +38,11 @@ section { padding: 84px 0 56px; max-width: 760px; }
 h1 { font-size: clamp(46px, 7vw, 86px); line-height: 1.02; font-weight: 600; letter-spacing: -4px; margin: 24px 0; color: var(--ink); }
 .intro { font-size: 19px; line-height: 1.65; max-width: 580px; color: var(--ink-dim); }
 button { border: 0; background: linear-gradient(115deg, #d9fa7d, #c9ef65 52%, #a5d773); color: var(--accent-ink); font-size: 16px; font-weight: 700; padding: 20px 26px; cursor: pointer; margin-top: 22px; min-width: 280px; text-align: left; border-radius: 14px; box-shadow: 0 16px 40px -18px rgba(201, 239, 101, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35); transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease; }
+.hero-cta-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 24px; }
+.hero-cta-row button { margin-top: 0; background: rgba(26, 35, 29, 0.92); color: #d9f2b4; border: 1px solid var(--line-strong); box-shadow: none; }
+.hero-cta-row button:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); filter: none; box-shadow: none; }
+.cta-link { display: inline-flex; justify-content: space-between; align-items: center; gap: 18px; text-decoration: none; background: linear-gradient(115deg, #d9fa7d, #c9ef65 52%, #a5d773); color: var(--accent-ink); font-size: 16px; font-weight: 700; padding: 20px 26px; min-width: 280px; border-radius: 14px; box-shadow: 0 16px 40px -18px rgba(201, 239, 101, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35); transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease; }
+.cta-link:hover { transform: translateY(-2px); filter: brightness(1.04); box-shadow: 0 22px 50px -18px rgba(201, 239, 101, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
 button span { float: right; }
 button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 22px 50px -18px rgba(201, 239, 101, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.4); filter: brightness(1.04); }
 button:active:not(:disabled) { transform: translateY(0); }
@@ -63,5 +68,5 @@ footer { line-height: 1.8; margin-top: 30px; color: var(--muted-2); }
   .grid { grid-template-columns: 1fr; }
   article + article { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
   .intro { font-size: 17px; }
-  button { min-width: 0; width: 100%; }
+  button, .cta-link { min-width: 0; width: 100%; }
 }

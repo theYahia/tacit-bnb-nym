@@ -1,6 +1,6 @@
-import { getTunnelState, mixFetch, setupMixTunnel } from '@nymproject/mix-fetch';
-
-export const RPC = 'https://bsc-testnet-dataseed.bnbchain.org';
+// Dynamically load @nymproject/mix-fetch only when runPreflight() executes so
+// initial page load stays fast (<15 KB) instead of eagerly fetching the ~18 MB SDK.
+export const RPC = 'https://bsc-testnet-rpc.publicnode.com';
 export const ECHO = 'https://api64.ipify.org';
 export type Transport = (url: string, init: RequestInit) => Promise<Response>;
 export type Probe = {
@@ -73,8 +73,9 @@ export async function runPreflight(onStatus: (status: string) => void = () => {}
   for (const target of ['rpc', 'echo'] as const) probes.push(await probe('direct', target, fetch));
   let tunnel: unknown;
   try {
-    onStatus('Connecting real Nym tunnel with cover traffic enabled');
-    await setupMixTunnel({ forceTls: true, connectTimeoutMs: 60000, iprAttemptTimeoutMs: 15000, iprMaxAttempts: 2, debug: false });
+    onStatus('Loading @nymproject/mix-fetch SDK and connecting real Nym tunnel (cover traffic ON)');
+    const { getTunnelState, mixFetch, setupMixTunnel } = await import('@nymproject/mix-fetch');
+    await setupMixTunnel({ forceTls: true, disableCoverTraffic: false, disablePoissonTraffic: false, connectTimeoutMs: 60000, iprAttemptTimeoutMs: 15000, iprMaxAttempts: 2, debug: false });
     tunnel = await getTunnelState();
     onStatus('Checking BSC and echo through Nym. No fallback.');
     for (const target of ['rpc', 'echo'] as const) probes.push(await probe('mixnet', target, mixFetch));

@@ -1,12 +1,12 @@
 // Explicit live Nym mixnet transport factory for authorized BSC Testnet (chain 97)
-// probes, 3-flow routing benchmarks, and live BSC97+Nym demos. Kept separate from
-// transport.ts so the default protectedTransport remains fail-closed (null config)
-// and the main bundle graph stays free of @nymproject/mix-fetch unless explicitly
-// imported by an authorized live entrypoint.
+// probes, 3-flow routing benchmarks, and live BSC97+Nym demos. Dynamically imports
+// @nymproject/mix-fetch only when connect() is invoked so initial page paint stays
+// lightweight (<40 KB) instead of eagerly downloading the ~18 MB WASM SDK bundle.
 
-import { disconnectMixTunnel, getTunnelState, mixFetch, setupMixTunnel } from '@nymproject/mix-fetch';
 import { createProtectedTransport } from './transport.ts';
 import type { ProtectedTransport } from './transport.ts';
+
+type MixFetchSdk = typeof import('@nymproject/mix-fetch');
 
 export interface LiveNymOptions {
   readonly connectTimeoutMs?: number;
@@ -24,10 +24,18 @@ export function createLiveNymTransport(options: LiveNymOptions = {}): LiveNymTra
   const connectTimeoutMs = options.connectTimeoutMs ?? 60000;
   const iprAttemptTimeoutMs = options.iprAttemptTimeoutMs ?? 15000;
   const iprMaxAttempts = options.iprMaxAttempts ?? 2;
+  let sdk: MixFetchSdk | null = null;
   let connected = false;
+
+  async function loadSdk(): Promise<MixFetchSdk> {
+    sdk ??= await import('@nymproject/mix-fetch');
+    return sdk;
+  }
+
   async function connect(): Promise<void> {
     if (connected) return;
-    await setupMixTunnel({
+    const loaded = await loadSdk();
+    await loaded.setupMixTunnel({
       forceTls: true,
       disableCoverTraffic: false,
       disablePoissonTraffic: false,
@@ -38,21 +46,29 @@ export function createLiveNymTransport(options: LiveNymOptions = {}): LiveNymTra
     });
     connected = true;
   }
+
   const inner = createProtectedTransport({
     setup: connect,
     disconnect: async (): Promise<void> => {
       connected = false;
-      await disconnectMixTunnel();
+      if (sdk !== null) await sdk.disconnectMixTunnel();
     },
-    ready: async (): Promise<boolean> => (await getTunnelState()).state === 'ready',
-    send: mixFetch,
+    ready: async (): Promise<boolean> => sdk !== null && (await sdk.getTunnelState()).state === 'ready',
+    send: async (url: string, init: RequestInit): Promise<Response> => {
+      const loaded = await loadSdk();
+      return await loaded.mixFetch(url, init);
+    },
   });
+
   return {
     connect,
     rpc: inner.rpc.bind(inner),
     echo: inner.echo.bind(inner),
     state: inner.state.bind(inner),
-    disconnect: async (): Promise<void> => { connected = false; await disconnectMixTunnel().catch((): void => {}); },
-    tunnelState: async (): Promise<unknown> => await getTunnelState(),
+    disconnect: async (): Promise<void> => {
+      connected = false;
+      if (sdk !== null) await sdk.disconnectMixTunnel().catch((): void => {});
+    },
+    tunnelState: async (): Promise<unknown> => sdk === null ? { state: 'idle' } : await sdk.getTunnelState(),
   };
 }

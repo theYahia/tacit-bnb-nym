@@ -306,6 +306,13 @@ if (typeof PerformanceObserver === 'function') {
 
 // ─── Live Nym RPC Telemetry Stream ────────────────────────────────────────────
 const telemetryLog: NymRpcTelemetry[] = [];
+function compactRpcHost(host: string): string {
+  if (host.includes('publicnode.com')) return 'publicnode';
+  if (host.includes('bnbchain.org')) return 'bnbchain';
+  if (host.includes('ipify.org')) return 'ipify.org';
+  return host;
+}
+
 function appendTelemetry(entry: NymRpcTelemetry): void {
   auditCounts.nymRpc++;
   if (auditCounts.gw === 0 && entry.status === 'ok') auditCounts.gw = 1;
@@ -317,16 +324,18 @@ function appendTelemetry(entry: NymRpcTelemetry): void {
   tbody.textContent = '';
   for (const item of telemetryLog) {
     const tr = document.createElement('tr');
-    for (const value of [
-      String(item.id),
-      item.method,
-      item.rpcHost,
-      'NYM MIXNET',
-      `${Math.round(item.durationMs)} ms`,
-      item.status.toUpperCase(),
-    ]) {
+    const cells: readonly [string, string | null][] = [
+      [String(item.id), null],
+      [item.method.replace(/^eth_/, ''), item.method],
+      [compactRpcHost(item.rpcHost), item.rpcHost],
+      ['Nym', 'Routed strictly via Nym 3-hop mixnet'],
+      [`${Math.round(item.durationMs)} ms`, null],
+      [item.status.toUpperCase(), null],
+    ];
+    for (const [value, title] of cells) {
       const td = document.createElement('td');
       td.textContent = value;
+      if (title !== null) td.title = title;
       tr.appendChild(td);
     }
     tbody.appendChild(tr);
@@ -406,7 +415,9 @@ let liveHistory: ProductionHistory | null = null;
 let identitySeed: Uint8Array<ArrayBuffer> | null = null;
 let ephemeralKeys: EvmPoolKeys | null = null;
 let privateWallet: ProductionPrivateWallet | null = null;
-let preparedTx: { readonly calldata: string; readonly valueWei: bigint; readonly kind: 'deposit' | 'payment' | 'exit' } | null = null;
+let preparedTx: { readonly pool: string; readonly calldata: string; readonly valueWei: bigint; readonly kind: 'deposit' | 'payment' | 'exit' } | null = null;
+let assetEpoch = 0;
+let agentEpoch = 0;
 const core = new ProductionTacitCore();
 
 function currentRpcUrl(): string {
@@ -533,11 +544,24 @@ applyCheckpointPreview();
 
 function selectAsset(next: 'tbnb' | 'tusd'): void {
   if (activeAssetId === next) return;
+  assetEpoch++;
+  core.cancel();
   activeAssetId = next;
   liveHistory = null;
   preparedTx = null;
   btn('btn-asset-tbnb').setAttribute('aria-pressed', String(next === 'tbnb'));
   btn('btn-asset-tusd').setAttribute('aria-pressed', String(next === 'tusd'));
+  setProgress('scan-progress-wrap', 'scan-progress-bar', null);
+  setProgress('prove-progress-wrap', 'prove-progress-bar', null);
+  el('m-proof').textContent = 'Not run';
+  el('m-prove-ms').textContent = '-';
+  el('prove-feedback').textContent = ephemeralKeys === null
+    ? 'Step 1: Click Open Stealth Wallet on the left (0 tBNB required) to enable local Groth16 proving.'
+    : '';
+  el('broadcast-feedback').textContent = '';
+  const txLink = el('broadcast-tx-link');
+  txLink.hidden = true;
+  txLink.textContent = '';
   applyCheckpointPreview();
   updateShieldedBalanceDisplay();
   syncWalletControls();
@@ -725,6 +749,7 @@ btn('btn-reset-tunnel').addEventListener('click', (): void => {
 async function runPoolScanOverNym(): Promise<void> {
   const scanBtn = btn('btn-scan-pool');
   const p = activeProfile();
+  const epoch = assetEpoch;
   scanBtn.disabled = true;
   const wasWarm = nymTransport !== null && nymTransport.state() === 'ready';
   const t0 = performance.now();
@@ -736,6 +761,7 @@ async function runPoolScanOverNym(): Promise<void> {
   setFeedback('scan-feedback', 'Connecting Nym tunnel (10–40s cold start)…', 'busy');
   try {
     const t = await ensureNym();
+    if (epoch !== assetEpoch) return;
     setProgress('scan-progress-wrap', 'scan-progress-bar', 40);
     setRibbonState('busy', 'Scanning via Nym…');
     setFeedback('scan-feedback', `Tunnel ready. Running Multicall3 snapshot + ${p.symbol} Merkle verify via Nym…`, 'busy');
@@ -747,6 +773,7 @@ async function runPoolScanOverNym(): Promise<void> {
       tokenAddress: p.token === ZERO ? undefined : p.token,
     });
     const mcRaw = String(await t.rpc('eth_call', [{ to: MULTICALL3_ADDRESS, data: encodeAggregate3(mcCalls) }, 'latest']));
+    if (epoch !== assetEpoch) return;
     const snapshot = decodePoolSnapshot(decodeAggregate3Result(mcRaw));
     setProgress('scan-progress-wrap', 'scan-progress-bar', 70);
 
@@ -757,6 +784,7 @@ async function runPoolScanOverNym(): Promise<void> {
       {
         checkpoint: p.checkpoint,
         onProgress: (prog): void => {
+          if (epoch !== assetEpoch) return;
           if (prog.phase === 'logs') {
             setProgress('scan-progress-wrap', 'scan-progress-bar', 72 + (prog.done / Math.max(1, prog.total)) * 18);
           } else if (prog.phase === 'head') {
@@ -765,6 +793,7 @@ async function runPoolScanOverNym(): Promise<void> {
         },
       },
     );
+    if (epoch !== assetEpoch) return;
     const queryMs = Math.round(performance.now() - queryStart);
     const totalMs = Math.round(performance.now() - t0);
     liveHistory = history;
@@ -794,6 +823,7 @@ async function runPoolScanOverNym(): Promise<void> {
     setFeedback('scan-feedback', `Verified live BSC97 ${p.symbol} Merkle root + Multicall3 via Nym in ${queryMs} ms (0 direct RPC).`, 'ok');
     setStatus(`Live BSC97 ${p.symbol} pool verified through Nym mixnet (${history.transacts.length} Transact events, Merkle root matched).`, 'ok');
   } catch (error) {
+    if (epoch !== assetEpoch) return;
     routeViz.dataset.active = 'idle';
     asciiViz.setState('error');
     setRibbonState('error', 'Fail-Closed (0 Clearnet)');
@@ -1042,21 +1072,26 @@ btn('btn-rescan-bal').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
     if (privateWallet === null) return;
     const p = activeProfile();
+    const epoch = assetEpoch;
     const rescanBtn = btn('btn-rescan-bal');
     rescanBtn.disabled = true;
     try {
       if (nymTransport !== null && nymTransport.state() === 'ready') {
         setFeedback('prove-feedback', `Rescanning live BSC97 ${p.symbol} logs via Nym…`, 'busy');
-        liveHistory = await core.history(
+        const scanned = await core.history(
           { pool: p.pool, fromBlock: p.deployBlock, headSelector: HEAD_SELECTOR, transactTopic: PAYOUT_TRANSACT_TOPIC },
           (method, params) => nymTransport!.rpc(method, params),
           undefined,
           { checkpoint: p.checkpoint },
         );
+        if (epoch !== assetEpoch) return;
+        liveHistory = scanned;
       }
+      if (epoch !== assetEpoch) return;
       const { balanceWei, unspentNotes } = updateShieldedBalanceDisplay();
       setFeedback('prove-feedback', `Rescan complete: ${formatUnits(balanceWei, p.symbol)} across ${unspentNotes} unspent note(s).`, 'ok');
     } catch (error) {
+      if (epoch !== assetEpoch) return;
       setFeedback('prove-feedback', `Rescan failed closed: ${error instanceof Error ? error.message : 'RESCAN_FAILED'}`, 'error');
     } finally {
       rescanBtn.disabled = false;
@@ -1068,6 +1103,7 @@ btn('btn-rescan-bal').addEventListener('click', (): void => {
 async function runLocalGroth16Prove(): Promise<void> {
   if (ephemeralKeys === null || privateWallet === null) return;
   const p = activeProfile();
+  const epoch = assetEpoch;
   const proveBtn = btn('btn-prove');
   proveBtn.disabled = true;
   preparedTx = null;
@@ -1116,8 +1152,9 @@ async function runLocalGroth16Prove(): Promise<void> {
 
     const proof = await core.prove(
       build.request,
-      async (): Promise<boolean> => true,
+      async (): Promise<boolean> => epoch === assetEpoch,
       (stage, detail): void => {
+        if (epoch !== assetEpoch) return;
         if (stage === 'loading' && detail?.loaded !== undefined && detail.total !== undefined && detail.total > 0) {
           const pct = Math.min(72, (detail.loaded / detail.total) * 72);
           const mb = (detail.loaded / 1_048_576).toFixed(1);
@@ -1133,16 +1170,19 @@ async function runLocalGroth16Prove(): Promise<void> {
       },
       liveHistory ?? undefined,
     );
+    if (epoch !== assetEpoch) return;
     const calldata = payoutCalldata(p.pool, build, proof, CHAIN_ID);
     const ms = Math.round(performance.now() - t0);
     const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(proof.wire));
-    preparedTx = { calldata, valueWei, kind: action };
+    if (epoch !== assetEpoch) return;
+    preparedTx = { pool: p.pool, calldata, valueWei, kind: action };
     setProgress('prove-progress-wrap', 'prove-progress-bar', null);
     el('m-proof').textContent = `VERIFIED (${action}) vs transact_vk.json (sha256: ${hexOf(new Uint8Array(digest)).slice(0, 18)}…)`;
     el('m-prove-ms').textContent = `${(calldata.length - 2) / 2} bytes calldata · ${ms} ms`;
     setFeedback('prove-feedback', `Groth16 ${action} proof generated & verified locally in ${ms} ms (${sourceLabel}).`, 'ok');
     setStatus(`Browser Groth16 ${action} proof verified locally in ${ms} ms against ${sourceLabel}.`, 'ok');
   } catch (error) {
+    if (epoch !== assetEpoch) return;
     setProgress('prove-progress-wrap', 'prove-progress-bar', null);
     const msg = error instanceof Error ? error.message : 'PROVE_FAILED';
     setFeedback('prove-feedback', `Proof failed: ${msg}`, 'error');
@@ -1175,6 +1215,8 @@ let agentState: AgentDemoState | null = null;
 const agentCore = new ProductionTacitCore();
 
 function initAgentPlayground(assetSymbol?: AgentAssetSymbol): void {
+  agentEpoch++;
+  agentCore.cancel();
   const sym: AgentAssetSymbol = assetSymbol ?? (selectEl('agent-asset-select').value === 'tBNB' ? 'tBNB' : 'tUSD');
   const buyer = createAgentWallet();
   const seller = createAgentWallet();
@@ -1191,6 +1233,7 @@ function initAgentPlayground(assetSymbol?: AgentAssetSymbol): void {
     settledHistory: null,
     verified: false,
   };
+  el('agent-policy-badge').textContent = sym === 'tUSD' ? 'Policy: Cap ≤ 10 tUSD' : 'Policy: Cap ≤ 0.001 tBNB';
   el('agent-buyer-bp1').textContent = buyer.address;
   el('agent-buyer-bp1').title = buyer.address;
   el('agent-seller-bp1').textContent = seller.address;
@@ -1204,6 +1247,7 @@ function initAgentPlayground(assetSymbol?: AgentAssetSymbol): void {
   el('agent-gate-title').textContent = 'HTTP 402 · Payment Required';
   el('agent-gate-detail').textContent = 'Issue a stealth invoice, settle via Groth16, and verify the receipt to unlock Agent B\'s paid resource.';
   btn('btn-agent-copy-uri').disabled = true;
+  btn('btn-agent-send-to-wallet').disabled = true;
   btn('btn-agent-pay').disabled = true;
   btn('btn-agent-verify').disabled = true;
   btn('btn-agent-copy-receipt').disabled = true;
@@ -1237,6 +1281,7 @@ function runAgentStep1Invoice(): void {
     agentState.verified = false;
     inputEl('agent-uri-out').value = uri;
     btn('btn-agent-copy-uri').disabled = false;
+    btn('btn-agent-send-to-wallet').disabled = false;
     btn('btn-agent-pay').disabled = false;
     btn('btn-agent-verify').disabled = true;
     btn('btn-agent-copy-receipt').disabled = true;
@@ -1252,25 +1297,28 @@ async function runAgentStep2Pay(): Promise<void> {
   if (agentState === null || agentState.invoice === null) {
     throw new Error('Issue an invoice from Agent B first.');
   }
+  const state = agentState;
+  const epoch = agentEpoch;
   const payBtn = btn('btn-agent-pay');
   payBtn.disabled = true;
   const t0 = performance.now();
   setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', 10);
   setFeedback('agent-feedback', 'Step 2: Agent A sealing 65B ECDH note + computing real Groth16 BN254 bp1 → bp1 proof…', 'busy');
   try {
-    const parsed = parseTacitPayUri(agentState.invoiceUri);
-    const capWei = agentState.assetSymbol === 'tUSD' ? 10n * 10n ** 18n : 1_000_000_000_000_000n;
+    const parsed = parseTacitPayUri(state.invoiceUri);
+    const capWei = state.assetSymbol === 'tUSD' ? 10n * 10n ** 18n : 1_000_000_000_000_000n;
     if (BigInt(parsed.amountWei) > capWei) {
       throw new Error(`Policy guard rejected invoice: ${parsed.amount} ${parsed.assetSymbol} exceeds autonomous cap.`);
     }
-    const { build, receipt } = agentState.buyer.preparePrivatePayment({
-      history: agentState.history,
+    const { build, receipt } = state.buyer.preparePrivatePayment({
+      history: state.history,
       invoice: parsed,
     });
     const proof = await agentCore.prove(
       build.request,
-      async (): Promise<boolean> => true,
+      async (): Promise<boolean> => epoch === agentEpoch,
       (stage, detail): void => {
+        if (epoch !== agentEpoch) return;
         if (stage === 'loading' && detail?.loaded !== undefined && detail.total !== undefined && detail.total > 0) {
           setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', Math.min(70, (detail.loaded / detail.total) * 70));
         } else if (stage === 'authenticated') {
@@ -1279,16 +1327,17 @@ async function runAgentStep2Pay(): Promise<void> {
           setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', 92);
         }
       },
-      agentState.history,
+      state.history,
     );
-    const settled = applySettledPaymentToHistory(agentState.history, build, proof.publicSignals);
+    if (epoch !== agentEpoch) return;
+    const settled = applySettledPaymentToHistory(state.history, build, proof.publicSignals);
     const ms = Math.round(performance.now() - t0);
-    agentState.receipt = receipt;
-    agentState.settledHistory = settled;
-    agentState.history = settled;
+    state.receipt = receipt;
+    state.settledHistory = settled;
+    state.history = settled;
 
-    const buyerBal = agentState.buyer.scanInbox(settled, agentState.assetSymbol).balanceWei;
-    el('agent-buyer-bal').textContent = formatUnits(buyerBal, agentState.assetSymbol);
+    const buyerBal = state.buyer.scanInbox(settled, state.assetSymbol).balanceWei;
+    el('agent-buyer-bal').textContent = formatUnits(buyerBal, state.assetSymbol);
     el('agent-receipt-json').textContent = JSON.stringify({
       schema: receipt.schema,
       invoiceId: receipt.invoiceId,
@@ -1307,6 +1356,7 @@ async function runAgentStep2Pay(): Promise<void> {
     setFeedback('agent-feedback', `Step 2 complete in ${ms} ms: Groth16 BN254 bp1 → bp1 verified locally, encrypted change returned to Agent A, receipt emitted.`, 'ok');
     setStatus(`Agent A privately paid Agent B (${parsed.amount} ${parsed.assetSymbol}) with real Groth16 BN254 proof in ${ms} ms.`, 'ok');
   } catch (err) {
+    if (epoch !== agentEpoch) return;
     setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', null);
     setFeedback('agent-feedback', `Agent A payment blocked: ${err instanceof Error ? err.message : 'PAY_FAILED'}`, 'error');
     payBtn.disabled = false;
@@ -1347,6 +1397,25 @@ btn('btn-agent-verify').addEventListener('click', () => {
 });
 btn('btn-agent-copy-uri').addEventListener('click', () => {
   void copyTextWithFeedback(btn('btn-agent-copy-uri'), agentState?.invoiceUri ?? '');
+});
+btn('btn-agent-send-to-wallet').addEventListener('click', () => {
+  const uri = agentState?.invoiceUri ?? '';
+  if (!uri) return;
+  try {
+    const parsed = parseTacitPayUri(uri);
+    const targetAsset = parsed.assetSymbol === 'tUSD' ? 'tusd' : 'tbnb';
+    if (activeAssetId !== targetAsset) selectAsset(targetAsset);
+    selectEl('wallet-action').value = 'payment';
+    syncActionModeUi();
+    inputEl('action-uri-input').value = uri;
+    inputEl('action-recipient').value = parsed.to;
+    inputEl('action-amount').value = parsed.amount;
+    switchMode('wallet');
+    setFeedback('prove-feedback', `Imported Agent B invoice ${parsed.invoiceId} (${parsed.amount} ${parsed.assetSymbol} · ${parsed.memo}) into Private Send.`, 'ok');
+    setStatus(`Transferred stealth invoice ${parsed.invoiceId} to Wallet Private Send (${parsed.amount} ${parsed.assetSymbol}).`, 'ok');
+  } catch (err) {
+    setFeedback('agent-feedback', `Invoice transfer failed: ${err instanceof Error ? err.message : 'INVALID_URI'}`, 'error');
+  }
 });
 btn('btn-agent-copy-receipt').addEventListener('click', () => {
   if (agentState?.receipt) {
@@ -1428,6 +1497,12 @@ btn('btn-broadcast').addEventListener('click', (): void => {
     keyField.value = '';
     if (preparedTx === null || liveHistory === null) {
       setFeedback('broadcast-feedback', 'Connect Nym to scan live BSC97 pool and generate a Groth16 proof first.', 'error');
+      return;
+    }
+    if (preparedTx.pool.toLowerCase() !== p.pool.toLowerCase()) {
+      setFeedback('broadcast-feedback', 'Prepared proof belongs to another pool. Re-generate proof for the active pool.', 'error');
+      preparedTx = null;
+      syncWalletControls();
       return;
     }
     const castBtn = btn('btn-broadcast');

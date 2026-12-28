@@ -172,10 +172,22 @@
   background: var(--accent);
 }
 
+.status-pill:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .status-pill[data-leaked="true"] {
   color: var(--danger);
   background: var(--danger-soft);
   border-color: var(--danger-border);
+}
+
+.status-pill[data-leaked="true"]:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .status-pill[data-leaked="true"] .status-pill-dot {
@@ -731,6 +743,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-dim);
@@ -1115,12 +1128,12 @@
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 th, td {
   text-align: left;
-  padding: 8px 10px;
+  padding: 6px 7px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -1172,13 +1185,14 @@ td a:hover { text-decoration: underline; text-underline-offset: 2px; }
   flex-shrink: 0;
 }
 
-.tab:hover {
+.tab:hover:not(:disabled) {
   color: var(--ink);
   border-color: var(--border-strong);
   background: var(--surface-2);
 }
 
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-selected="true"]:hover:not(:disabled) {
   background: var(--accent-soft);
   border-color: var(--accent-border);
   color: var(--accent);
@@ -1377,13 +1391,14 @@ td a:hover { text-decoration: underline; text-underline-offset: 2px; }
 }
 
 @media (max-width: 720px) {
-  .topbar { padding: 10px 14px; gap: 10px; }
+  .topbar { position: static; padding: 10px 14px; gap: 10px; }
   .mode-nav { order: 3; width: 100%; justify-content: space-between; }
   .mode-btn { flex: 1; padding: 0 8px; font-size: 12px; }
   .topbar-right { width: 100%; justify-content: space-between; }
   .shell { padding: 14px 14px 36px; }
   .panel { padding: 18px 16px; }
   .panel-bar { flex-wrap: wrap; }
+  .tabs { flex-wrap: wrap; overflow-x: visible; }
   .privacy-ribbon { padding: 12px 14px; }
   .ribbon-controls { width: 100%; }
   .ribbon-controls > button { flex: 1; }

@@ -182,7 +182,7 @@
 
             <button type="button" id="btn-prove" class="btn-primary btn-lg btn-full" disabled>Generate Groth16 Proof Locally</button>
             <div class="progress-track" id="prove-progress-wrap" hidden><div class="progress-fill" id="prove-progress-bar"></div></div>
-            <p id="prove-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
+            <p id="prove-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite">Step 1: Click Open Stealth Wallet on the left (0 tBNB required) to enable local Groth16 proving.</p>
 
             <dl class="proof-summary">
               <div><dt>Local Groth16 Check</dt><dd id="m-proof">Not run</dd></div>
@@ -230,7 +230,7 @@
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
                 <h2 id="agent-buyer-title">Agent A · Buyer</h2>
               </div>
-              <span class="soft-badge soft-badge-ok">Policy: Cap ≤ 10</span>
+              <span class="soft-badge soft-badge-ok" id="agent-policy-badge">Policy: Cap ≤ 10 tUSD</span>
             </div>
 
             <div>
@@ -309,6 +309,7 @@
               <input id="agent-uri-out" class="field field-mono" type="text" readonly placeholder="tacit://pay URI appears after Step 1" aria-label="Agent B stealth invoice URI">
               <button type="button" id="btn-agent-copy-uri" class="btn-ghost" disabled>Copy</button>
             </div>
+            <button type="button" id="btn-agent-send-to-wallet" class="btn-ghost btn-sm btn-full" disabled>Send Invoice to Wallet (Private Send) →</button>
 
             <div class="gate-banner" id="agent-gate-banner" data-unlocked="false">
               <strong id="agent-gate-title">HTTP 402 · Payment Required</strong>
@@ -515,21 +516,23 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
               <div class="table-box">
                 <table>
                   <thead>
-                    <tr><th>Asset / Step</th><th>Detail</th><th>Block</th><th>Gas</th><th>Tx</th></tr>
+                    <tr><th>Step</th><th>Tx</th><th>Detail</th><th>Block</th><th>Gas</th></tr>
                   </thead>
                   <tbody id="tx-table">
-                    <tr><td>Agent P2P · Send</td><td>5 tUSD Agent A→B (bp1→bp1) + verifyPayment</td><td>151094150</td><td>352,261</td><td><a href="https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e" target="_blank" rel="noopener noreferrer">0x06bf…181e</a></td></tr>
-                    <tr><td>Agent P2P · Fund</td><td>+25 tUSD Agent A treasury deposit</td><td>151094111</td><td>349,483</td><td><a href="https://testnet.bscscan.com/tx/0xc02a9b89d2dd84f58601724c7c8ac7dfca9b680d1c87c359acf31e97bf7cddc0" target="_blank" rel="noopener noreferrer">0xc02a…ddc0</a></td></tr>
-                    <tr><td>tUSD · Gasless Exit</td><td>29 tUSD → 0-tBNB addr + 1 tUSD relayer fee</td><td>151084172</td><td>364,339</td><td><a href="https://testnet.bscscan.com/tx/0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b" target="_blank" rel="noopener noreferrer">0x1948…ec8b</a></td></tr>
-                    <tr><td>tUSD · Send</td><td>30 tUSD Bob + 70 tUSD private change</td><td>151084125</td><td>352,297</td><td><a href="https://testnet.bscscan.com/tx/0x18b2eae67fea4d1cbaaafe82cd38deb89116bf21efe4a1fba9835dc570d0a38f" target="_blank" rel="noopener noreferrer">0x18b2…a38f</a></td></tr>
-                    <tr><td>tUSD · Deposit</td><td>+100 tUSD BEP-20 → shielded note</td><td>151084088</td><td>366,631</td><td><a href="https://testnet.bscscan.com/tx/0xf2c071c20556b00837348cad2ea73f33222136cbcb4d22935e4d0d846b69efa5" target="_blank" rel="noopener noreferrer">0xf2c0…efa5</a></td></tr>
-                    <tr><td>tUSD · Pool</td><td>TacitEvmPool(tUSD) · Sourcify #64023824</td><td>151084035</td><td>846,143</td><td><a href="https://testnet.bscscan.com/tx/0xe414811a1794281134b70bb65c66d64d6adfd9da4ae5f23bb1759acd8766704e" target="_blank" rel="noopener noreferrer">0xe414…704e</a></td></tr>
-                    <tr><td>tUSD · Token</td><td>MockBep20 (tUSD) · Sourcify #64023815</td><td>151084017</td><td>479,510</td><td><a href="https://testnet.bscscan.com/tx/0x8c511d5206d78b56c4126f8399e16a646885bb2614d5bc16b0f32b8fdfb2c9b4" target="_blank" rel="noopener noreferrer">0x8c51…c9b4</a></td></tr>
-                    <tr><td>tBNB · Exit</td><td>0.0003 tBNB → 0x1eb6…9fd4</td><td>150966811</td><td>358,075</td><td><a href="https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139" target="_blank" rel="noopener noreferrer">0x3fba…0139</a></td></tr>
-                    <tr><td>tBNB · Send</td><td>0.0003 + 0.0007 private change</td><td>150966757</td><td>352,432</td><td><a href="https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe" target="_blank" rel="noopener noreferrer">0x1485…21fe</a></td></tr>
-                    <tr><td>tBNB · Deposit</td><td>+0.001 tBNB → shielded note</td><td>150966722</td><td>327,399</td><td><a href="https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f" target="_blank" rel="noopener noreferrer">0x4d3e…460f</a></td></tr>
-                    <tr><td>tBNB · Pool</td><td>TacitEvmPool · Sourcify #63939986</td><td>150966513</td><td>823,241</td><td><a href="https://testnet.bscscan.com/tx/0xddb2caf78211a9d740e476040bd4151616f2ec0ca44fb1681b2b28678b3c0f0b" target="_blank" rel="noopener noreferrer">0xddb2…0f0b</a></td></tr>
-                    <tr><td>tBNB · Verifier</td><td>Groth16 BN254 · Sourcify #63939985</td><td>150966497</td><td>645,550</td><td><a href="https://testnet.bscscan.com/tx/0xe7283a60923e2ecafd28479b1f29843dfa0055cbd53de241b02385395b6e5e42" target="_blank" rel="noopener noreferrer">0xe728…5e42</a></td></tr>
+                    <tr><td>A2A · Send</td><td><a href="https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e" target="_blank" rel="noopener noreferrer">0x06bf…181e</a></td><td>5 tUSD A→B (bp1→bp1)</td><td>151094150</td><td>352,261</td></tr>
+                    <tr><td>A2A · Fund</td><td><a href="https://testnet.bscscan.com/tx/0xc02a9b89d2dd84f58601724c7c8ac7dfca9b680d1c87c359acf31e97bf7cddc0" target="_blank" rel="noopener noreferrer">0xc02a…ddc0</a></td><td>+25 tUSD Agent A deposit</td><td>151094111</td><td>349,483</td></tr>
+                    <tr><td>tUSD · Exit</td><td><a href="https://testnet.bscscan.com/tx/0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b" target="_blank" rel="noopener noreferrer">0x1948…ec8b</a></td><td>29 tUSD→0-tBNB + 1 fee</td><td>151084172</td><td>364,339</td></tr>
+                    <tr><td>tUSD · Send</td><td><a href="https://testnet.bscscan.com/tx/0x18b2eae67fea4d1cbaaafe82cd38deb89116bf21efe4a1fba9835dc570d0a38f" target="_blank" rel="noopener noreferrer">0x18b2…a38f</a></td><td>30 tUSD + 70 change</td><td>151084125</td><td>352,297</td></tr>
+                    <tr><td>tUSD · Dep</td><td><a href="https://testnet.bscscan.com/tx/0xf2c071c20556b00837348cad2ea73f33222136cbcb4d22935e4d0d846b69efa5" target="_blank" rel="noopener noreferrer">0xf2c0…efa5</a></td><td>+100 tUSD BEP-20 note</td><td>151084088</td><td>366,631</td></tr>
+                    <tr><td>tUSD · Appr</td><td><a href="https://testnet.bscscan.com/tx/0xd962944b54c211384ef75e59f826c5a248e36f692866b1734806b118e115af9e" target="_blank" rel="noopener noreferrer">0xd962…af9e</a></td><td>Approve 100 tUSD</td><td>151084044</td><td>45,949</td></tr>
+                    <tr><td>tUSD · Mint</td><td><a href="https://testnet.bscscan.com/tx/0xeec2b189e848f371fb41a474ad5908093982c5b9b5e9280542b9e6c9ff500f60" target="_blank" rel="noopener noreferrer">0xeec2…0f60</a></td><td>Mint 100 tUSD</td><td>151084040</td><td>68,164</td></tr>
+                    <tr><td>tUSD · Pool</td><td><a href="https://testnet.bscscan.com/tx/0xe414811a1794281134b70bb65c66d64d6adfd9da4ae5f23bb1759acd8766704e" target="_blank" rel="noopener noreferrer">0xe414…704e</a></td><td>Sourcify #64023824</td><td>151084035</td><td>846,143</td></tr>
+                    <tr><td>tUSD · Tok</td><td><a href="https://testnet.bscscan.com/tx/0x8c511d5206d78b56c4126f8399e16a646885bb2614d5bc16b0f32b8fdfb2c9b4" target="_blank" rel="noopener noreferrer">0x8c51…c9b4</a></td><td>Sourcify #64023815</td><td>151084017</td><td>479,510</td></tr>
+                    <tr><td>tBNB · Exit</td><td><a href="https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139" target="_blank" rel="noopener noreferrer">0x3fba…0139</a></td><td>0.0003→0x1eb6…9fd4</td><td>150966811</td><td>358,075</td></tr>
+                    <tr><td>tBNB · Send</td><td><a href="https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe" target="_blank" rel="noopener noreferrer">0x1485…21fe</a></td><td>0.0003 + 0.0007 chg</td><td>150966757</td><td>352,432</td></tr>
+                    <tr><td>tBNB · Dep</td><td><a href="https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f" target="_blank" rel="noopener noreferrer">0x4d3e…460f</a></td><td>+0.001 tBNB note</td><td>150966722</td><td>327,399</td></tr>
+                    <tr><td>tBNB · Pool</td><td><a href="https://testnet.bscscan.com/tx/0xddb2caf78211a9d740e476040bd4151616f2ec0ca44fb1681b2b28678b3c0f0b" target="_blank" rel="noopener noreferrer">0xddb2…0f0b</a></td><td>Sourcify #63939986</td><td>150966513</td><td>823,241</td></tr>
+                    <tr><td>Verifier</td><td><a href="https://testnet.bscscan.com/tx/0xe7283a60923e2ecafd28479b1f29843dfa0055cbd53de241b02385395b6e5e42" target="_blank" rel="noopener noreferrer">0xe728…5e42</a></td><td>Sourcify #63939985</td><td>150966497</td><td>645,550</td></tr>
                   </tbody>
                 </table>
               </div>

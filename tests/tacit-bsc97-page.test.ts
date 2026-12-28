@@ -14,10 +14,14 @@ test('bsc97 flagship page (and identical index.html) enforces 9-vector guard, no
   assert.match(html, /src="\/src\/bsc97\/app\.ts"/);
   for (const id of ['aud-rpc', 'aud-echo', 'aud-gw', 'aud-wss', 'aud-other', 'btn-scan-pool', 'btn-judge-audit',
     'mode-btn-wallet', 'mode-btn-agent', 'mode-btn-audit', 'btn-agent-run-all', 'btn-agent-invoice', 'btn-agent-pay', 'btn-agent-verify',
+    'btn-agent-send-to-wallet', 'agent-policy-badge',
     'btn-asset-tbnb', 'btn-asset-tusd', 'btn-bypass-check', 'm-guard-wt', 'm-guard-worker', 'm-guard-iframe',
     'btn-prove', 'btn-broadcast', 'btn-live-3flow', 'btn-env-export', 'btn-env-import', 'wallet-action', 'rpc-select']) {
     assert.ok(html.includes(`id="${id}"`), `bsc97.html missing #${id}`);
   }
+  const txTableMatch = html.match(/<tbody id="tx-table">([\s\S]*?)<\/tbody>/);
+  assert.ok(txTableMatch, 'bsc97.html missing #tx-table');
+  assert.equal((txTableMatch[1].match(/<tr>/g) ?? []).length, 14, '#tx-table must list all 14 live BSC97 txs');
 
   assert.match(app, /installDirectGuard\(/);
   assert.match(app, /PerformanceObserver/);

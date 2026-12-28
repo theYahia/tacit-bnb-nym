@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "build:local": "vite build --mode local-integration",
+    "prod:serve": "node --experimental-strip-types scripts/local-prod-serve.ts",
     "local:serve": "node --experimental-strip-types scripts/tacit-local-launcher.mjs dist-local",
     "local:gate": "node --experimental-strip-types scripts/tacit-local-ui-gate.mjs",
     "dev": "vite --host 127.0.0.1",
@@ -20,6 +21,9 @@
     "bsc97:run": "node --experimental-strip-types scripts/bsc97-tacit-deploy.mjs run",
     "bsc97:bench": "node --experimental-strip-types scripts/bsc97-3flow-benchmark.mjs",
     "audit:sockets": "node --experimental-strip-types scripts/node-socket-audit.mjs",
+    "audit:egress": "node --experimental-strip-types scripts/os-egress-audit.ts",
+    "agent:demo": "node --experimental-strip-types scripts/tacit-payout-agent.ts",
+    "contracts:test": "forge test --root contracts -vvv",
     "tacit:verify": "node --experimental-strip-types scripts/tacit-verify.ts"
   },
   "dependencies": { "@nymproject/mix-fetch": "3.1.2" },

@@ -10,3 +10,5 @@ PLAN-FULL-PRODUCT-AND-GITHUB.md
 *.raw-network.json
 test-results/
 private/
+contracts/out/
+contracts/cache/

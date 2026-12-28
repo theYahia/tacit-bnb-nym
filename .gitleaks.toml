@@ -1,0 +1,25 @@
+title = "tacit-bnb-nym gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public SHA-256 digests, IPFS CIDs, and snarkjs/Tacit public constants (not secrets)"
+condition = "AND"
+regexTarget = "line"
+regexes = [
+  '''G1-CIRCUIT-BUILD|G1-PTAU-ZKEY|G1-SOURCE-LICENSE|G1-ARTIFACT-PIN''',
+  '''40758061a0786fb0bdc5e5dec4c354bbf85fc106f7412716e25e781af4e79c4b''',
+  '''zkey_cid''',
+  '''tornadoProvingKey\.bin''',
+  '''TAC_TOKEN''',
+  '''ZKEY_FF_SIGMA[0-9]_SECTION''',
+]
+paths = [
+  '''^scripts/tacit-acceptance\.ts$''',
+  '''^scripts/testnet-private\.mjs$''',
+  '''^src/tacit/artifacts\.ts$''',
+  '''^vendor/tacit/dapp/evm-pool/pin\.json$''',
+  '''^vendor/tacit/dapp/stealth-withdraw\.js$''',
+  '''^vendor/tacit/snarkjs-browser\.js$''',
+]

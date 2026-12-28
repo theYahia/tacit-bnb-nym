@@ -184,7 +184,7 @@ try {
   await writeFile(join(privateDir, 'raw-network.json'), raw, { flag: 'wx' });
   const summary = { schema: 1, runId, evidence: 'live-browser', chainId: 97, gate: gate ? 'passed' : 'blocked', httpPolicyMatched: policy, controls,
     rawSha256: createHash('sha256').update(raw).digest('hex'), ...(failure ? { failureDigest: createHash('sha256').update(failure).digest('hex') } : {}),
-    limitation: 'Read-only controls, not full pool proof. No mocked responses. Raw logs retained outside OneDrive. Edge may emit only one CDP loadingFailed for two DOM connect-src violations; both exact destinations and zero direct responses are required. Broad encrypted WSS gateway allowance is a bootstrap exception. File is append-only by exclusive create, not tamper-proof storage.' };
+    limitation: 'Read-only controls, not full pool proof. No mocked responses. Raw logs retained locally outside repository. Chromium/Edge may emit only one CDP loadingFailed for two DOM connect-src violations; both exact destinations and zero direct responses are required. Broad encrypted WSS gateway allowance is a bootstrap exception. File is append-only by exclusive create, not tamper-proof storage.' };
   const sanitized = JSON.stringify(summary, null, 2);
   await writeFile(join(evidenceDir, `${runId}.json`), sanitized, { flag: 'wx' });
   await writeFile(join(privateDir, 'public-evidence.sha256'), createHash('sha256').update(sanitized).digest('hex'), { flag: 'wx' });

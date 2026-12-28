@@ -45,7 +45,7 @@ try {
 } catch (error: unknown) {
   const detail = error instanceof Error ? error.message : String(error);
   await writeFile(join(privateDir, 'failure.json'), JSON.stringify({ runId, detail }, null, 2));
-  const summary = { runId, gate: 'blocked', evidence: 'live-browser-attempt', reason: 'Live run failed; private diagnostics preserved outside OneDrive', errorDigest: createHash('sha256').update(detail).digest('hex') };
+  const summary = { runId, gate: 'blocked', evidence: 'live-browser-attempt', reason: 'Live run failed; private diagnostics preserved locally outside repository', errorDigest: createHash('sha256').update(detail).digest('hex') };
   await writeFile(join(reportDir, `${runId}.json`), JSON.stringify(summary, null, 2));
   console.log(JSON.stringify(summary, null, 2));
 } finally {

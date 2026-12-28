@@ -197,7 +197,14 @@ function renderAudit(): void {
   const selfNode = document.getElementById('aud-self');
   if (!(selfNode instanceof HTMLElement)) return;
   selfNode.textContent = String(auditCounts.self);
-  el('aud-nym').textContent = String(auditCounts.nym);
+  const bootNode = el('aud-nym');
+  if (auditCounts.nym === 0 && auditCounts.gw > 0) {
+    bootNode.textContent = 'worker';
+    bootNode.title = 'validator.nymtech.net topology fetched inside the Nym WASM blob worker (visible in DevTools → Network)';
+  } else {
+    bootNode.textContent = String(auditCounts.nym);
+    bootNode.title = 'Direct main-thread requests to validator.nymtech.net';
+  }
   const gwNode = document.getElementById('aud-gw');
   if (gwNode) gwNode.textContent = String(auditCounts.gw);
   el('aud-wss').textContent = String(auditCounts.nymRpc);
@@ -320,6 +327,7 @@ for (const tabBtn of tabButtons) {
 
 let nymTransport: LiveNymTransport | null = null;
 let wasmTunnelTornDown = false;
+let lastTunnelConnectMs: number | null = null;
 let liveHistory: ProductionHistory | null = null;
 let identitySeed: Uint8Array<ArrayBuffer> | null = null;
 let ephemeralKeys: EvmPoolKeys | null = null;
@@ -452,7 +460,9 @@ async function ensureNym(): Promise<LiveNymTransport> {
     },
     onTelemetry: appendTelemetry,
   });
+  const connectStart = performance.now();
   await nymTransport.connect();
+  lastTunnelConnectMs = Math.round(performance.now() - connectStart);
   syncWalletControls();
   return nymTransport;
 }
@@ -487,6 +497,7 @@ btn('btn-reset-tunnel').addEventListener('click', (): void => {
     const old = nymTransport;
     const wasReady = old !== null && old.state() === 'ready';
     nymTransport = null;
+    lastTunnelConnectMs = null;
     if (old !== null) await old.disconnect();
     if (wasReady) wasmTunnelTornDown = true;
     routeViz.dataset.active = 'idle';
@@ -506,6 +517,7 @@ async function runPoolScanOverNym(): Promise<void> {
   const scanBtn = btn('btn-scan-pool');
   const p = activeProfile();
   scanBtn.disabled = true;
+  const wasWarm = nymTransport !== null && nymTransport.state() === 'ready';
   const t0 = performance.now();
   routeViz.dataset.active = 'busy';
   asciiViz.setState('busy');
@@ -558,7 +570,9 @@ async function runPoolScanOverNym(): Promise<void> {
       ? `${formatUnits(snapshot.exitBalanceWei, p.symbol)} (0 tBNB gas)`
       : formatUnits(snapshot.exitBalanceWei, p.symbol);
     el('m-exit-bal').title = `${snapshot.exitBalanceWei.toString()} wei`;
-    el('m-latency').textContent = `${queryMs} ms (${totalMs} ms cold)`;
+    el('m-latency').textContent = !wasWarm
+      ? `${queryMs} ms (${totalMs} ms cold)`
+      : (lastTunnelConnectMs !== null ? `${queryMs} ms (warm · ${lastTunnelConnectMs} ms cold)` : `${queryMs} ms (warm)`);
     updateShieldedBalanceDisplay();
     routeViz.dataset.active = 'ok';
     asciiViz.setState('ok');

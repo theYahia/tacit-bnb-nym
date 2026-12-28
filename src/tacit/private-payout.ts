@@ -138,11 +138,11 @@ export class ProductionPrivateWallet {
     }
   }
   build(history: ProductionHistory, request: PayoutRequest, operation: PayoutOperation, pool: string, feeWei: bigint,
-    chainId: bigint = 97n): PrivatePayoutBuild {
+    chainId: bigint = 97n, token: string = ZERO): PrivatePayoutBuild {
     if (chainId !== 97n && chainId !== 1337n) throw new Error('PRIVATE_REQUEST');
     history = snapshotHistory(history);
     request = { recipient: request.recipient, amount: request.amount, amountWei: request.amountWei };
-    if (!/^0x[0-9a-fA-F]{40}$/.test(pool) || BigInt(pool) === 0n ||
+    if (!/^0x[0-9a-fA-F]{40}$/.test(pool) || BigInt(pool) === 0n || !/^0x[0-9a-fA-F]{40}$/.test(token) ||
         operation !== 'payment' && operation !== 'exit' || typeof feeWei !== 'bigint' || feeWei < 0n || feeWei >= VMAX ||
         typeof request.amountWei !== 'bigint' || request.amountWei <= 0n || request.amountWei >= VMAX ||
         !/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,18})?$/.test(request.amount) || request.amount.length > 56) throw new Error('PRIVATE_REQUEST');
@@ -154,7 +154,7 @@ export class ProductionPrivateWallet {
       if (!request.recipient.startsWith('bp1') || request.recipient.trim() !== request.recipient) throw new Error('PRIVATE_RECIPIENT');
       recipientOf(this.#keys, request.recipient);
     } else if (!/^0x[0-9a-fA-F]{40}$/.test(request.recipient) || BigInt(request.recipient) === 0n) throw new Error('PRIVATE_RECIPIENT');
-    const asset = poolAsset({ chainId, pool, token: ZERO });
+    const asset = poolAsset({ chainId, pool, token });
     const owned: (PrivateInput & { readonly nf: bigint })[] = [];
     const nullifiers = new Set<string>();
     for (const output of history.outputs) {

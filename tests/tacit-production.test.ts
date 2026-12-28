@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { encodeProductionProof, loadProductionArtifact } from '../src/tacit/production-artifacts.ts';
 import { PROOF_WORKER_CSP } from '../src/protected/csp.ts';
 import { ProductionTacitCore } from '../src/tacit/production-core.ts';
+import { BSC97_POOL_CHECKPOINT } from '../src/bsc97/pool-checkpoint.ts';
+import { PAYOUT_TRANSACT_TOPIC } from '../src/protected/production-payout.ts';
 import { makeEvmPoolZk } from '../vendor/tacit/dapp/evm-pool-zk.js';
 import { poseidon2 } from '../vendor/tacit/dapp/vendor/tacit-poseidon.min.js';
 
@@ -18,6 +20,142 @@ test('production artifact HTTP, declared size, actual size and byte tampering fa
     await assert.rejects(loadProductionArtifact('/artifact', 'dapp/evm-pool/transact.wasm', 'http://localhost', async () => response), /ARTIFACT_/);
   }
   await assert.rejects(loadProductionArtifact('/artifact', 'dapp/evm-pool/transact_vk.json', 'http://localhost', async () => new Response('bad')), /SHA-256/);
+});
+test('production artifact accepts Brotli/gzip compressed Content-Length when decoded bytes match pinned size and SHA-256', async () => {
+  const vkBytes = await readFile(new URL('../vendor/tacit/dapp/evm-pool/transact_vk.json', import.meta.url));
+  const wasmBytes = await readFile(new URL('../vendor/tacit/dapp/evm-pool/transact.wasm', import.meta.url));
+  const compressedVk = new Response(vkBytes, { headers: { 'content-encoding': 'br', 'content-length': '1200' } });
+  const loadedVk = await loadProductionArtifact('/assets/transact_vk.json', 'dapp/evm-pool/transact_vk.json', 'https://app.example', async () => compressedVk);
+  assert.equal(loadedVk.byteLength, vkBytes.byteLength);
+  let reportedLoaded = 0;
+  const compressedWasm = new Response(wasmBytes, { headers: { 'content-encoding': 'gzip', 'content-length': '1131630' } });
+  const loadedWasm = await loadProductionArtifact('/assets/transact.wasm', 'dapp/evm-pool/transact.wasm', 'https://app.example',
+    async () => compressedWasm, (loaded) => { reportedLoaded = loaded; });
+  assert.equal(loadedWasm.byteLength, wasmBytes.byteLength);
+  assert.equal(reportedLoaded, wasmBytes.byteLength);
+});
+test('canonical history chunks wide block ranges, bisects RPC range limits, and caches repeated block hashes', async () => {
+  const zk = makeEvmPoolZk({ poseidon: poseidon2 });
+  const core = new ProductionTacitCore(() => { throw new Error('NO_WORKER'); });
+  const pool = '0x' + '22'.repeat(20);
+  const blockHash = '0x' + 'ab'.repeat(32);
+  const tipHash = '0x' + 'cd'.repeat(32);
+  const topic = '0x' + 'ef'.repeat(32);
+  const word = (value: bigint): string => value.toString(16).padStart(64, '0');
+  const event = (pair: readonly bigint[], firstIndex: bigint, root: bigint, blockNumber: string, txIdx: string, logIdx: string) => ({
+    address: pool, removed: false, blockHash, blockNumber, transactionHash: '0x' + '11'.repeat(32),
+    transactionIndex: txIdx, logIndex: logIdx, topics: [topic, '0x' + word(0n), '0x' + word(0n)],
+    data: '0x' + [...pair, firstIndex, root, 0n, 0n, 0n, 0n, 320n, 352n, 0n, 0n].map(word).join(''),
+  });
+  const logs = [
+    event([21n, 22n], 0n, zk.tree([21n, 22n]).root, '0x100', '0x0', '0x0'),
+    event([23n, 24n], 2n, zk.tree([21n, 22n, 23n, 24n]).root, '0x100', '0x1', '0x1'),
+  ];
+  let blockLookupsFor0x100 = 0;
+  let logCalls = 0;
+  const tipNumber = '0x' + (250_000n).toString(16);
+  const read = async (method: string, params: readonly unknown[]): Promise<unknown> => {
+    if (method === 'eth_getBlockByNumber') {
+      if (params[0] === 'latest' || params[0] === tipNumber) return { hash: tipHash, number: tipNumber };
+      if (params[0] === '0x100') { blockLookupsFor0x100++; return { hash: blockHash, number: '0x100' }; }
+      throw new Error('UNEXPECTED_BLOCK');
+    }
+    if (method === 'eth_getLogs') {
+      logCalls++;
+      const filter = params[0] as { fromBlock: string; toBlock: string };
+      const from = BigInt(filter.fromBlock);
+      const to = BigInt(filter.toBlock);
+      if (to - from > 15_000n) throw new Error('query exceeds max block range 15000');
+      return logs.filter((item) => BigInt(item.blockNumber) >= from && BigInt(item.blockNumber) <= to);
+    }
+    if (method === 'eth_call') return '0x' + word(zk.tree([21n, 22n, 23n, 24n]).root) + word(4n);
+    throw new Error('UNEXPECTED_READ');
+  };
+  const progressPhases = new Set<string>();
+  const canonical = await core.history(
+    { pool, fromBlock: '0x0', headSelector: '0x12345678', transactTopic: topic },
+    read,
+    undefined,
+    { maxChunkSpan: 50_000n, concurrency: 3, onProgress: (p) => { progressPhases.add(p.phase); } },
+  );
+  assert.deepEqual(canonical.leaves, [21n, 22n, 23n, 24n]);
+  assert.equal(blockLookupsFor0x100, 1, 'duplicate block hash lookups for same block must be cached');
+  assert.ok(logCalls > 5, 'wide 250k range must split into multiple chunks + bisect over 15k RPC cap');
+  assert.ok(progressPhases.has('logs') && progressPhases.has('head'));
+});
+test('checkpoint-accelerated history survives pruned RPCs via live blockHash + head() verification and fails closed if tampered', async () => {
+  const zk = makeEvmPoolZk({ poseidon: poseidon2 });
+  const core = new ProductionTacitCore(() => { throw new Error('NO_WORKER'); });
+  const pool = '0x' + '33'.repeat(20);
+  const cpBlockHash = '0x' + 'aa'.repeat(32);
+  const tipHash = '0x' + 'bb'.repeat(32);
+  const topic = '0x' + 'cc'.repeat(32);
+  const word = (value: bigint): string => value.toString(16).padStart(64, '0');
+  const root1 = zk.tree([41n, 42n]).root;
+  const cpLog = {
+    address: pool, removed: false, blockHash: cpBlockHash, blockNumber: '0x10',
+    transactionHash: '0x' + 'dd'.repeat(32), transactionIndex: '0x0', logIndex: '0x0',
+    topics: [topic, '0x' + word(0n), '0x' + word(0n)],
+    data: '0x' + [41n, 42n, 0n, root1, 0n, 0n, 0n, 0n, 320n, 352n, 0n, 0n].map(word).join(''),
+  };
+  const tipNumber = '0x' + (150_000n).toString(16);
+  const prunedRead = async (method: string, params: readonly unknown[]): Promise<unknown> => {
+    if (method === 'eth_getBlockByNumber') {
+      if (params[0] === 'latest' || params[0] === tipNumber) return { hash: tipHash, number: tipNumber };
+      if (params[0] === '0x10') return { hash: cpBlockHash, number: '0x10' };
+      throw new Error('UNEXPECTED_BLOCK');
+    }
+    if (method === 'eth_getLogs') {
+      const filter = params[0] as { fromBlock: string; toBlock: string };
+      if (BigInt(filter.fromBlock) < 100_000n) throw new Error('pruned history unavailable');
+      return [];
+    }
+    if (method === 'eth_call') return '0x' + word(root1) + word(2n);
+    throw new Error('UNEXPECTED_' + method);
+  };
+  const verified = await core.history(
+    { pool, fromBlock: '0x1', headSelector: '0x8f7dcfa3', transactTopic: topic },
+    prunedRead,
+    undefined,
+    { checkpoint: { throughBlock: '0x10', logs: [cpLog] } },
+  );
+  assert.deepEqual(verified.leaves, [41n, 42n]);
+
+  // If on-chain head() has newer inserts missing from pruned delta scan, MUST fail closed!
+  const staleHeadRead = async (method: string, params: readonly unknown[]): Promise<unknown> => {
+    if (method === 'eth_call') return '0x' + word(zk.tree([41n, 42n, 43n, 44n]).root) + word(4n);
+    return await prunedRead(method, params);
+  };
+  await assert.rejects(
+    core.history({ pool, fromBlock: '0x1', headSelector: '0x8f7dcfa3', transactTopic: topic }, staleHeadRead, undefined,
+      { checkpoint: { throughBlock: '0x10', logs: [cpLog] } }),
+    /HISTORY_INCOMPLETE/,
+  );
+});
+test('actual BSC97_POOL_CHECKPOINT parses cleanly and matches canonical Poseidon root and leaf count', async () => {
+  const core = new ProductionTacitCore(() => { throw new Error('NO_WORKER'); });
+  const tipHash = '0x' + 'ee'.repeat(32);
+  const tipNumber = '0x9020000';
+  const blockMap = new Map<string, string>(BSC97_POOL_CHECKPOINT.logs.map((l) => [l.blockNumber, l.blockHash]));
+  const history = await core.history(
+    { pool: BSC97_POOL_CHECKPOINT.pool, fromBlock: '0x8ff90f1', headSelector: '0x8f7dcfa3', transactTopic: PAYOUT_TRANSACT_TOPIC },
+    async (method, params) => {
+      if (method === 'eth_getBlockByNumber') {
+        if (params[0] === 'latest' || params[0] === tipNumber) return { hash: tipHash, number: tipNumber };
+        const h = blockMap.get(String(params[0]));
+        if (h) return { hash: h, number: String(params[0]) };
+        throw new Error('UNEXPECTED_BLOCK_' + String(params[0]));
+      }
+      if (method === 'eth_getLogs') return [];
+      if (method === 'eth_call') return BSC97_POOL_CHECKPOINT.root + BSC97_POOL_CHECKPOINT.leavesCount.toString(16).padStart(64, '0');
+      throw new Error('UNEXPECTED_' + method);
+    },
+    undefined,
+    { checkpoint: BSC97_POOL_CHECKPOINT },
+  );
+  assert.equal(history.leaves.length, 4);
+  assert.equal(history.transacts.length, 3);
+  assert.equal(history.spent.size, 2);
 });
 test('production proof wire preserves snarkjs G2 order and rejects out-of-field coordinates', () => {
   const proof = { protocol: 'groth16', curve: 'bn128', pi_a: ['1', '2'], pi_b: [['3', '4'], ['5', '6']], pi_c: ['7', '8'] };

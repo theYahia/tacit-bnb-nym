@@ -17,6 +17,11 @@ interface ActiveProof {
   cancelled: boolean;
 }
 
+export interface ProofProgressDetail {
+  readonly loaded?: number;
+  readonly total?: number;
+}
+
 export class BrowserProofWorker {
   private active: ActiveProof | null = null;
   private readonly createWorker: () => ProofWorkerPort;
@@ -44,9 +49,12 @@ export class BrowserProofWorker {
     worker.onmessageerror = () => pending.reject(new Error('PROOF_MESSAGE_ERROR'));
     worker.onmessage = (event): void => {
       const message = event.data;
-      if (typeof message === 'object' && message !== null && !Array.isArray(message) &&
-        Reflect.get(message, 'type') === 'ready' && Object.keys(message).length === 1) pending.resolve();
-      else pending.reject(new Error('PROOF_FAILED'));
+      if (typeof message === 'object' && message !== null && !Array.isArray(message)) {
+        const type = Reflect.get(message, 'type');
+        if (type === 'progress' && Reflect.get(message, 'stage') === 'loading') return;
+        if (type === 'ready' && Object.keys(message).length === 1) { pending.resolve(); return; }
+      }
+      pending.reject(new Error('PROOF_FAILED'));
     };
     try {
       worker.postMessage({ type: 'init' }); await pending.promise;
@@ -60,7 +68,7 @@ export class BrowserProofWorker {
   }
 
   async prove(input: unknown, expectedSignals: readonly string[], isCurrent: () => Promise<boolean>,
-    onProgress: (stage: string) => void = () => {}): Promise<WorkerProof> {
+    onProgress: (stage: string, detail?: ProofProgressDetail) => void = () => {}): Promise<WorkerProof> {
     if (this.active) throw new Error('PROOF_BUSY');
     if (expectedSignals.length !== 11 || !Array.from(expectedSignals).every((signal) => typeof signal === 'string' && /^(0|[1-9][0-9]*)$/.test(signal))) throw new Error('PROOF_SIGNALS_INVALID');
     const signals = [...expectedSignals];
@@ -86,8 +94,11 @@ export class BrowserProofWorker {
           onProgress('authenticated');
           if (active.cancelled || settled) return;
           worker.postMessage({ type: 'prove', input });
-        } else if (type === 'progress' && ready && ['loading', 'proving'].includes(Reflect.get(message, 'stage'))) {
-          onProgress(Reflect.get(message, 'stage'));
+        } else if (type === 'progress' && ((ready && ['loading', 'proving'].includes(String(Reflect.get(message, 'stage')))) || (!ready && Reflect.get(message, 'stage') === 'loading'))) {
+          const loaded = Reflect.get(message, 'loaded');
+          const total = Reflect.get(message, 'total');
+          const detail = typeof loaded === 'number' && typeof total === 'number' ? { loaded, total } : undefined;
+          onProgress(String(Reflect.get(message, 'stage')), detail);
         } else if (type === 'result' && ready && Object.keys(message).sort().join(',') === 'publicSignals,type,wire') {
           const wire: unknown = Reflect.get(message, 'wire');
           const publicSignals: unknown = Reflect.get(message, 'publicSignals');

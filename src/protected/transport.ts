@@ -3,6 +3,8 @@ import type { OwnedSdkWorker } from './sdk-isolation.ts';
 import { validateSdkConfiguration } from './sdk-runtime.ts';
 
 export const TESTNET_RPC: string = 'https://bsc-testnet-rpc.publicnode.com';
+export const TESTNET_RPC_ALTERNATE: string = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
+export const TESTNET_RPCS: readonly string[] = Object.freeze([TESTNET_RPC, TESTNET_RPC_ALTERNATE]);
 export const TESTNET_ECHO: string = 'https://api64.ipify.org';
 export const SDK_CLEANUP_DEADLINE_MS: number = 5000;
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -21,6 +23,8 @@ interface TunnelDependencies {
   readonly disconnect: () => Promise<void>;
   readonly ready: () => Promise<boolean>;
   readonly send: (url: string, init: RequestInit) => Promise<Response>;
+  readonly rpcUrl?: string | (() => string);
+  readonly setupTimeoutMs?: number;
 }
 
 export class RpcCallError extends Error {
@@ -70,7 +74,10 @@ export function createProtectedTransport(dependencies: TunnelDependencies): Prot
   async function sendRpc(method: RpcMethod, params: readonly JsonValue[], signal: AbortSignal): Promise<unknown> {
     check(signal);
     const requestId = ++id;
-    const response = await dependencies.send(TESTNET_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const rpcEndpoint = typeof dependencies.rpcUrl === 'function'
+      ? dependencies.rpcUrl()
+      : (dependencies.rpcUrl ?? TESTNET_RPC);
+    const response = await dependencies.send(rpcEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: requestId, method, params }), redirect: 'error', credentials: 'omit', cache: 'no-store', signal });
     check(signal);
     if (!response.ok) throw new Error('Protected RPC HTTP failure');
@@ -122,7 +129,8 @@ export function createProtectedTransport(dependencies: TunnelDependencies): Prot
   }
   async function run<T>(work: (signal: AbortSignal) => Promise<T>, callerSignal?: AbortSignal): Promise<T> {
     check(callerSignal);
-    const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(30000), ...(callerSignal ? [callerSignal] : [])]);
+    const timeoutMs = state === 'ready' ? 30000 : (dependencies.setupTimeoutMs ?? 30000);
+    const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(timeoutMs), ...(callerSignal ? [callerSignal] : [])]);
     const cancelled = Promise.withResolvers<never>();
     const onAbort = (): void => { fail(signal.reason); cancelled.reject(signal.reason); };
     try {

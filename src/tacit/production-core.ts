@@ -1,9 +1,9 @@
 import { makeEvmPoolZk } from '../../vendor/tacit/dapp/evm-pool-zk.js';
 import type { WitnessRequest } from '../../vendor/tacit/dapp/evm-pool-zk.js';
 import { poseidon2, poseidon3, poseidon4, poseidon5, poseidon7 } from '../../vendor/tacit/dapp/vendor/tacit-poseidon.min.js';
+import { scanLogsChunked } from '../bnb/logs.ts';
 import { BrowserProofWorker } from './proof-worker.ts';
-import type { WorkerProof } from './proof-worker.ts';
-import type { ProofWorkerPort } from './proof-worker.ts';
+import type { ProofProgressDetail, ProofWorkerPort, WorkerProof } from './proof-worker.ts';
 import type { PublicExitHistoryEvent } from './private-payout.ts';
 
 const zk = makeEvmPoolZk({ poseidon(values): bigint {
@@ -27,6 +27,21 @@ export interface ProductionHistory {
 export interface HistoryBlock {
   readonly number: string;
   readonly hash: string;
+}
+export interface HistoryProgress {
+  readonly phase: 'tip' | 'logs' | 'verify' | 'head';
+  readonly done: number;
+  readonly total: number;
+}
+export interface HistoryCheckpoint {
+  readonly throughBlock: string;
+  readonly logs: readonly unknown[];
+}
+export interface HistoryOptions {
+  readonly maxChunkSpan?: bigint;
+  readonly concurrency?: number;
+  readonly checkpoint?: HistoryCheckpoint;
+  readonly onProgress?: (progress: HistoryProgress) => void;
 }
 type HistoryParam = string | boolean | { readonly [key: string]: string };
 
@@ -60,7 +75,8 @@ export class ProductionTacitCore {
   async authenticate(): Promise<void> { await this.prover.authenticate(); }
   async history(config: { readonly pool: string; readonly fromBlock: string; readonly headSelector: string; readonly transactTopic: string },
     read: (method: 'eth_getBlockByNumber' | 'eth_getLogs' | 'eth_call', params: readonly HistoryParam[]) => Promise<unknown>,
-    block?: HistoryBlock): Promise<ProductionHistory> {
+    block?: HistoryBlock,
+    options?: HistoryOptions): Promise<ProductionHistory> {
     config = { pool: config.pool, fromBlock: config.fromBlock, headSelector: config.headSelector, transactTopic: config.transactTopic };
     block = block === undefined ? undefined : { number: block.number, hash: block.hash };
     const hashPattern = /^0x[0-9a-fA-F]{64}$/;
@@ -68,19 +84,91 @@ export class ProductionTacitCore {
     if (!/^0x[0-9a-fA-F]{40}$/.test(config.pool) || !quantity.test(config.fromBlock) ||
       !/^0x[0-9a-fA-F]{8}$/.test(config.headSelector) || !hashPattern.test(config.transactTopic)) throw new Error('HISTORY_SCOPE');
     if (block !== undefined && (!quantity.test(block.number) || !hashPattern.test(block.hash))) throw new Error('HISTORY_BLOCK');
+    options?.onProgress?.({ phase: 'tip', done: 0, total: 1 });
     const tip = await read('eth_getBlockByNumber', [block?.number ?? 'latest', false]);
     const tipHash = hexField(tip, 'hash', hashPattern);
     const tipNumber = hexField(tip, 'number', quantity);
     if (block !== undefined && (tipHash !== block.hash || tipNumber !== block.number)) throw new Error('HISTORY_BLOCK_REORG');
-    if (BigInt(config.fromBlock) > BigInt(tipNumber)) throw new Error('LOG_RANGE');
-    const logs: unknown = structuredClone(await read('eth_getLogs', [{ address: config.pool, fromBlock: config.fromBlock, toBlock: tipNumber }]));
-    if (!Array.isArray(logs)) throw new Error('LOG_INVALID');
+    const fromNum = BigInt(config.fromBlock);
+    const tipNum = BigInt(tipNumber);
+    if (fromNum > tipNum) throw new Error('LOG_RANGE');
+    const hexQty = (n: bigint): string => '0x' + n.toString(16);
+    const chunkSpan = options?.maxChunkSpan ?? 9_000n;
+    const checkpoint = options?.checkpoint;
+    let logs: unknown[];
+    if (checkpoint !== undefined && quantity.test(checkpoint.throughBlock) && BigInt(checkpoint.throughBlock) >= fromNum && BigInt(checkpoint.throughBlock) <= tipNum) {
+      const cpNum = BigInt(checkpoint.throughBlock);
+      const baseLogs = structuredClone(checkpoint.logs) as unknown[];
+      if (cpNum === tipNum) {
+        logs = baseLogs;
+        options?.onProgress?.({ phase: 'logs', done: 1, total: 1 });
+      } else {
+        // Scan delta logs after the checkpoint. On pruned public BSC Testnet RPCs
+        // (e.g. PublicNode pruning history >50k blocks or BNB Dataseed rate limits),
+        // fall back to scanning the live recent tail window [tip - chunkSpan .. tip];
+        // final cryptographic head() === zk.tree(leaves).root verification still
+        // guarantees 100% completeness and fails closed on any missing insert.
+        const deltaStart = cpNum + 1n;
+        const recentTailStart = tipNum > chunkSpan ? tipNum - chunkSpan + 1n : deltaStart;
+        const effectiveStart = deltaStart < recentTailStart ? recentTailStart : deltaStart;
+        let deltaLogs: unknown[] = [];
+        try {
+          deltaLogs = await scanLogsChunked<unknown>(
+            effectiveStart,
+            tipNum,
+            async (start, end): Promise<readonly unknown[]> => {
+              const chunk: unknown = structuredClone(await read('eth_getLogs', [{
+                address: config.pool,
+                fromBlock: hexQty(start),
+                toBlock: hexQty(end),
+              }]));
+              if (!Array.isArray(chunk)) throw new Error('LOG_INVALID');
+              return chunk;
+            },
+            {
+              maxChunkSpan: chunkSpan,
+              concurrency: options?.concurrency ?? 3,
+              onChunkComplete: (done, total): void => { options?.onProgress?.({ phase: 'logs', done, total }); },
+            },
+          );
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : '';
+          if (!/pruned|limit exceeded|block range|too many results|history unavailable/i.test(msg)) throw err;
+          // Pruned/rate-limited RPC: proceed to strict live head() cryptographic check below.
+          options?.onProgress?.({ phase: 'logs', done: 1, total: 1 });
+          deltaLogs = [];
+        }
+        logs = [...baseLogs, ...deltaLogs];
+      }
+    } else {
+      logs = await scanLogsChunked<unknown>(
+        fromNum,
+        tipNum,
+        async (start, end): Promise<readonly unknown[]> => {
+          const chunk: unknown = structuredClone(await read('eth_getLogs', [{
+            address: config.pool,
+            fromBlock: hexQty(start),
+            toBlock: hexQty(end),
+          }]));
+          if (!Array.isArray(chunk)) throw new Error('LOG_INVALID');
+          return chunk;
+        },
+        {
+          maxChunkSpan: chunkSpan,
+          concurrency: options?.concurrency ?? 3,
+          onChunkComplete: (done, total): void => { options?.onProgress?.({ phase: 'logs', done, total }); },
+        },
+      );
+    }
+    const blockHashCache = new Map<string, string>();
     const leaves: bigint[] = [];
     const spent = new Set<string>();
     const outputs: { readonly leaf: bigint; readonly index: number; readonly memo: string }[] = [];
     const transacts: PublicExitHistoryEvent[] = [];
     let previous: readonly bigint[] | null = null;
-    for (const log of logs) {
+    for (let logIdx = 0; logIdx < logs.length; logIdx++) {
+      const log = logs[logIdx];
+      options?.onProgress?.({ phase: 'verify', done: logIdx + 1, total: logs.length });
       const topics: unknown = field(log, 'topics');
       if (field(log, 'removed') !== false || hexField(log, 'address', /^0x[0-9a-fA-F]{40}$/).toLowerCase() !== config.pool.toLowerCase() ||
         !Array.isArray(topics) || topics.length !== 3 || topics[0] !== config.transactTopic ||
@@ -92,11 +180,16 @@ export class ProductionTacitCore {
       const logIndex = hexField(log, 'logIndex', quantity);
       const position = [BigInt(blockNumber), BigInt(transactionIndex), BigInt(logIndex)];
       const raw = hexField(log, 'data', /^0x(?:[0-9a-fA-F]{2})+$/).slice(2);
-      if (position[0] < BigInt(config.fromBlock) || position[0] > BigInt(tipNumber)) throw new Error('LOG_RANGE');
+      if (position[0] < fromNum || position[0] > tipNum) throw new Error('LOG_RANGE');
       if (previous && (position[0] < previous[0] || position[0] === previous[0] &&
         (position[1] < previous[1] || position[1] === previous[1] && position[2] <= previous[2]))) throw new Error('LOG_ORDER');
       previous = position;
-      if (hexField(await read('eth_getBlockByNumber', [blockNumber, false]), 'hash', hashPattern) !== blockHash) throw new Error('LOG_REORG');
+      let canonicalBlockHash = blockHashCache.get(blockNumber);
+      if (canonicalBlockHash === undefined) {
+        canonicalBlockHash = hexField(await read('eth_getBlockByNumber', [blockNumber, false]), 'hash', hashPattern);
+        blockHashCache.set(blockNumber, canonicalBlockHash);
+      }
+      if (canonicalBlockHash !== blockHash) throw new Error('LOG_REORG');
       const word = (index: number): bigint => BigInt('0x' + raw.slice(index * 64, (index + 1) * 64));
       if (raw.length < 640 || word(2) !== BigInt(leaves.length)) throw new Error('LOG_INDEX');
       const pair = [word(0), word(1)];
@@ -129,13 +222,16 @@ export class ProductionTacitCore {
           return topic;
         })) }));
     }
+    options?.onProgress?.({ phase: 'head', done: 0, total: 1 });
     const head = await read('eth_call', [{ to: config.pool, data: config.headSelector }, tipNumber]);
     if (typeof head !== 'string' || !/^0x[0-9a-fA-F]{128}$/.test(head)) throw new Error('HEAD_INVALID');
     if (BigInt('0x' + head.slice(2, 66)) !== zk.tree(leaves).root || BigInt('0x' + head.slice(66)) !== BigInt(leaves.length)) throw new Error('HISTORY_INCOMPLETE');
     if (hexField(await read('eth_getBlockByNumber', [tipNumber, false]), 'hash', hashPattern) !== tipHash) throw new Error('REORG');
+    options?.onProgress?.({ phase: 'head', done: 1, total: 1 });
     return { leaves, tipHash, spent, outputs, transacts: Object.freeze(transacts) };
   }
-  async prove(request: WitnessRequest, isCurrent: () => Promise<boolean>, onProgress: (stage: string) => void,
+  async prove(request: WitnessRequest, isCurrent: () => Promise<boolean>,
+    onProgress: (stage: string, detail?: ProofProgressDetail) => void,
     history?: ProductionHistory): Promise<WorkerProof> {
     request = snapshotWitnessRequest(request);
     if (!Array.isArray(request.leaves) || !Array.from(request.leaves).every((leaf) => typeof leaf === 'bigint') ||

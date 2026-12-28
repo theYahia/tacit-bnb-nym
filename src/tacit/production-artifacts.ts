@@ -1,15 +1,75 @@
 import { TACIT_ARTIFACTS, verifyArtifactBytes, verifyVerificationKey } from './artifacts.ts';
 
-export async function loadProductionArtifact(url: string, path: string, origin: string,
-  send: typeof fetch = fetch): Promise<Uint8Array<ArrayBuffer>> {
+async function readBoundedBytes(
+  response: Response,
+  maxBytes: number | undefined,
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const ceiling = maxBytes ?? 40 * 1024 * 1024;
+  if (response.body === null || typeof response.body.getReader !== 'function') {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > ceiling) throw new Error('ARTIFACT_SIZE');
+    const bytes = new Uint8Array(buffer);
+    if (onProgress !== undefined && maxBytes !== undefined) onProgress(bytes.byteLength, maxBytes);
+    return bytes;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  let lastReported = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      loaded += value.byteLength;
+      if (loaded > ceiling) throw new Error('ARTIFACT_SIZE');
+      chunks.push(value);
+      if (onProgress !== undefined && maxBytes !== undefined && (loaded - lastReported >= 524_288 || loaded >= maxBytes)) {
+        lastReported = loaded;
+        onProgress(Math.min(loaded, maxBytes), maxBytes);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(new ArrayBuffer(loaded));
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  if (onProgress !== undefined && maxBytes !== undefined && lastReported < loaded) {
+    onProgress(Math.min(loaded, maxBytes), maxBytes);
+  }
+  return out;
+}
+
+export async function loadProductionArtifact(
+  url: string,
+  path: string,
+  origin: string,
+  send: typeof fetch = fetch,
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<Uint8Array<ArrayBuffer>> {
   const target = new URL(url, origin);
   const pin = TACIT_ARTIFACTS.find((artifact) => artifact.path === path);
   if (!pin || target.origin !== origin || target.username || target.password) throw new Error('ARTIFACT_SCOPE');
-  const response = await send(target.href, { redirect: 'error', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(30000) });
+  const response = await send(target.href, {
+    redirect: 'error',
+    credentials: 'omit',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(120_000),
+  });
   if (!response.ok) throw new Error('ARTIFACT_HTTP');
+  // Under CDN Brotli/gzip compression, Content-Length reflects compressed wire size,
+  // not uncompressed pin.bytes; only enforce pre-decode Content-Length when uncompressed.
+  const encoding = response.headers.get('content-encoding')?.trim().toLowerCase() ?? '';
+  const compressed = encoding !== '' && encoding !== 'identity';
   const declared = response.headers.get('content-length');
-  if (declared !== null && pin.bytes !== undefined && Number(declared) !== pin.bytes) throw new Error('ARTIFACT_SIZE');
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!compressed && declared !== null && pin.bytes !== undefined && Number(declared) !== pin.bytes) {
+    throw new Error('ARTIFACT_SIZE');
+  }
+  const bytes = await readBoundedBytes(response, pin.bytes, onProgress);
   if (pin.bytes !== undefined && bytes.byteLength !== pin.bytes) throw new Error('ARTIFACT_SIZE');
   await verifyArtifactBytes(bytes, pin.sha256);
   return bytes;

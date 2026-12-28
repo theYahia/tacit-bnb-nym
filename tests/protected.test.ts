@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createProtectedTransport, protectedTransport, RpcCallError, TESTNET_RPC, SDK_CLEANUP_DEADLINE_MS } from '../src/protected/transport.ts';
-import { directAllowed } from '../src/protected/guard.ts';
+import { createProtectedTransport, protectedTransport, RpcCallError, TESTNET_RPC, TESTNET_RPC_ALTERNATE, SDK_CLEANUP_DEADLINE_MS } from '../src/protected/transport.ts';
+import { isTransientTopologyError } from '../src/protected/nym-live.ts';
+import { directAllowed, wsAllowed } from '../src/protected/guard.ts';
+import { validateTestnetRpcUrl } from '../src/protected/nym-live.ts';
 import { PROTECTED_CSP } from '../src/protected/csp.ts';
 
 test('protected policy allows bootstrap/WSS/blob/WASM, not RPC or echo HTTPS', () => {
@@ -14,7 +16,28 @@ test('direct guard accepts only application origin and exact HTTPS bootstrap', (
   const origin = 'http://127.0.0.1:4173';
   assert.equal(directAllowed('/src/protected/app.ts', origin), true);
   assert.equal(directAllowed('https://validator.nymtech.net/api/v1', origin), true);
-  for (const url of [TESTNET_RPC, 'https://api64.ipify.org', 'https://validator.nymtech.net.evil.org', 'http://validator.nymtech.net', 'https://user:password@validator.nymtech.net']) assert.equal(directAllowed(url, origin), false);
+  for (const url of [TESTNET_RPC, TESTNET_RPC_ALTERNATE, 'https://api64.ipify.org', 'https://validator.nymtech.net.evil.org', 'http://validator.nymtech.net', 'https://user:password@validator.nymtech.net']) assert.equal(directAllowed(url, origin), false);
+});
+test('websocket guard allows encrypted Nym gateways and blocks insecure ws: or clearnet RPC/echo wss:', () => {
+  const origin = 'https://app.example';
+  assert.equal(wsAllowed('wss://gateway-eu-01.nymtech.net:9001/', origin), true);
+  assert.equal(wsAllowed('wss://198.51.100.10:9001/', origin), true);
+  for (const blocked of [
+    'ws://gateway-eu-01.nymtech.net:9001/',
+    'wss://bsc-testnet-rpc.publicnode.com',
+    'wss://data-seed-prebsc-1-s1.bnbchain.org:8545',
+    'wss://api64.ipify.org',
+    'wss://user:pass@gateway.nymtech.net:9001/',
+    'https://gateway.nymtech.net',
+  ]) assert.equal(wsAllowed(blocked, origin), false, blocked);
+  assert.equal(wsAllowed('ws://127.0.0.1:4173/hmr', 'http://127.0.0.1:4173'), true);
+  assert.equal(wsAllowed('ws://127.0.0.1:9999/other', 'http://127.0.0.1:4173'), false);
+});
+test('live Nym RPC endpoint validation permits only allowlisted BSC97 RPCs', () => {
+  assert.equal(validateTestnetRpcUrl(TESTNET_RPC), TESTNET_RPC);
+  assert.equal(validateTestnetRpcUrl(TESTNET_RPC_ALTERNATE), TESTNET_RPC_ALTERNATE);
+  assert.throws(() => validateTestnetRpcUrl('https://bsc-dataseed.bnbchain.org'), /UNSUPPORTED_BSC97_RPC_ENDPOINT/);
+  assert.throws(() => validateTestnetRpcUrl('https://evil.invalid'), /UNSUPPORTED_BSC97_RPC_ENDPOINT/);
 });
 test('one setup attempt fails closed without send, retry or fallback', async () => {
   let setups = 0;
@@ -394,4 +417,37 @@ test('operation deadline disconnects a stalled SDK setup, not just its caller', 
 test('default product transport refuses live scope before SDK setup or RPC', async () => {
   await assert.rejects(protectedTransport.rpc('eth_chainId', []), /PROTECTED_LIVE_SCOPE_NOT_INSTALLED/);
   assert.equal(protectedTransport.state(), 'failed');
+});
+
+test('custom setupTimeoutMs applies only to cold setup and reverts to 30s once ready', async (context): Promise<void> => {
+  const timeouts: number[] = [];
+  context.mock.method(AbortSignal, 'timeout', (milliseconds: number): AbortSignal => {
+    timeouts.push(milliseconds);
+    return new AbortController().signal;
+  });
+  const transport = createProtectedTransport({
+    setupTimeoutMs: 120_000,
+    setup: async (): Promise<void> => {},
+    disconnect: async (): Promise<void> => {},
+    ready: async (): Promise<boolean> => true,
+    send: async (_url, init): Promise<Response> => {
+      const body = JSON.parse(String(init.body)) as { id: number; method: string };
+      return Response.json({ jsonrpc: '2.0', id: body.id, result: body.method === 'eth_chainId' ? '0x61' : '0x1' });
+    },
+  });
+  assert.equal(await transport.rpc('eth_chainId', []), '0x61');
+  assert.equal(await transport.rpc('eth_blockNumber', []), '0x1');
+  assert.deepEqual(timeouts, [120_000, 30_000]);
+});
+
+test('isTransientTopologyError classifies Nym epoch rollover errors without retrying fatal errors', (): void => {
+  assert.equal(
+    isTransientTopologyError(new Error('tunnel error: client start error: the current network topology seem to be insufficient to route any packets through: one (or more) of mixing layers does not have any valid nodes available')),
+    true,
+  );
+  assert.equal(isTransientTopologyError(new Error('failed to retrieve network topology')), true);
+  assert.equal(isTransientTopologyError(new Error('IPR handshake timed out')), true);
+  assert.equal(isTransientTopologyError(new Error('tunnel already initialised; setupMixTunnel can only be called once')), false);
+  assert.equal(isTransientTopologyError(new Error('DIRECT_TRANSPORT_BLOCKED')), false);
+  assert.equal(isTransientTopologyError(new Error('UNSUPPORTED_BSC97_RPC_ENDPOINT')), false);
 });

@@ -15,8 +15,13 @@ async function handle(message: unknown): Promise<void> {
     const type: unknown = Reflect.get(message, 'type');
     if (type === 'init' && phase === 'idle' && Object.keys(message).length === 1) {
       phase = 'loading';
-      wasm = await loadProductionArtifact(wasmUrl, 'dapp/evm-pool/transact.wasm', location.origin);
-      zkey = await loadProductionArtifact(zkeyUrl, 'dapp/evm-pool/transact_final.zkey', location.origin);
+      const totalArtifactBytes = 4_916_992 + 28_558_285;
+      wasm = await loadProductionArtifact(wasmUrl, 'dapp/evm-pool/transact.wasm', location.origin, fetch, (loaded): void => {
+        postMessage({ type: 'progress', stage: 'loading', loaded, total: totalArtifactBytes });
+      });
+      zkey = await loadProductionArtifact(zkeyUrl, 'dapp/evm-pool/transact_final.zkey', location.origin, fetch, (loaded): void => {
+        postMessage({ type: 'progress', stage: 'loading', loaded: 4_916_992 + loaded, total: totalArtifactBytes });
+      });
       vk = await loadProductionVerificationKey(vkUrl, location.origin);
       phase = 'ready';
       postMessage({ type: 'ready' });

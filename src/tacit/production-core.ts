@@ -35,6 +35,8 @@ export interface HistoryProgress {
 }
 export interface HistoryCheckpoint {
   readonly throughBlock: string;
+  readonly root?: string;
+  readonly leavesCount?: number;
   readonly logs: readonly unknown[];
 }
 export interface HistoryOptions {
@@ -42,6 +44,7 @@ export interface HistoryOptions {
   readonly concurrency?: number;
   readonly checkpoint?: HistoryCheckpoint;
   readonly onProgress?: (progress: HistoryProgress) => void;
+  readonly fallbackRead?: (method: 'eth_getBlockByNumber' | 'eth_getLogs' | 'eth_call', params: readonly HistoryParam[]) => Promise<unknown>;
 }
 type HistoryParam = string | boolean | { readonly [key: string]: string };
 
@@ -103,40 +106,61 @@ export class ProductionTacitCore {
         logs = baseLogs;
         options?.onProgress?.({ phase: 'logs', done: 1, total: 1 });
       } else {
-        // Scan delta logs after the checkpoint. On pruned public BSC Testnet RPCs
-        // (e.g. PublicNode pruning history >50k blocks or BNB Dataseed rate limits),
-        // fall back to scanning the live recent tail window [tip - chunkSpan .. tip];
-        // final cryptographic head() === zk.tree(leaves).root verification still
-        // guarantees 100% completeness and fails closed on any missing insert.
+        // Check live head() first: if on-chain inserts occurred after the checkpoint,
+        // we MUST scan the full [cpNum + 1 .. tipNum] range (never skipping older blocks,
+        // otherwise a deposit >9,000 blocks ago would permanently fail with HISTORY_INCOMPLETE).
+        const probeHead = await read('eth_call', [{ to: config.pool, data: config.headSelector }, tipNumber]);
+        if (typeof probeHead !== 'string' || !/^0x[0-9a-fA-F]{128}$/.test(probeHead)) throw new Error('HEAD_INVALID');
+        const headRootHex = '0x' + probeHead.slice(2, 66).toLowerCase();
+        const headLeaves = BigInt('0x' + probeHead.slice(66));
+        const headMatchesCheckpoint = checkpoint.root !== undefined
+          && checkpoint.leavesCount !== undefined
+          && headRootHex === checkpoint.root.toLowerCase()
+          && headLeaves === BigInt(checkpoint.leavesCount);
+
         const deltaStart = cpNum + 1n;
-        const recentTailStart = tipNum > chunkSpan ? tipNum - chunkSpan + 1n : deltaStart;
-        const effectiveStart = deltaStart < recentTailStart ? recentTailStart : deltaStart;
+        // When head() is strictly unchanged from the checkpoint, only recent tail logs are needed
+        // to detect zero-output withdrawals; when head() advanced, scan the full delta range.
+        const effectiveStart = headMatchesCheckpoint && tipNum > chunkSpan && deltaStart < tipNum - chunkSpan + 1n
+          ? tipNum - chunkSpan + 1n
+          : deltaStart;
+
+        const fetchLogsRange = async (
+          reader: (method: 'eth_getBlockByNumber' | 'eth_getLogs' | 'eth_call', params: readonly HistoryParam[]) => Promise<unknown>,
+        ): Promise<unknown[]> => await scanLogsChunked<unknown>(
+          effectiveStart,
+          tipNum,
+          async (start, end): Promise<readonly unknown[]> => {
+            const chunk: unknown = structuredClone(await reader('eth_getLogs', [{
+              address: config.pool,
+              fromBlock: hexQty(start),
+              toBlock: hexQty(end),
+            }]));
+            if (!Array.isArray(chunk)) throw new Error('LOG_INVALID');
+            return chunk;
+          },
+          {
+            maxChunkSpan: chunkSpan,
+            concurrency: options?.concurrency ?? 3,
+            onChunkComplete: (done, total): void => { options?.onProgress?.({ phase: 'logs', done, total }); },
+          },
+        );
+
         let deltaLogs: unknown[] = [];
         try {
-          deltaLogs = await scanLogsChunked<unknown>(
-            effectiveStart,
-            tipNum,
-            async (start, end): Promise<readonly unknown[]> => {
-              const chunk: unknown = structuredClone(await read('eth_getLogs', [{
-                address: config.pool,
-                fromBlock: hexQty(start),
-                toBlock: hexQty(end),
-              }]));
-              if (!Array.isArray(chunk)) throw new Error('LOG_INVALID');
-              return chunk;
-            },
-            {
-              maxChunkSpan: chunkSpan,
-              concurrency: options?.concurrency ?? 3,
-              onChunkComplete: (done, total): void => { options?.onProgress?.({ phase: 'logs', done, total }); },
-            },
-          );
+          deltaLogs = await fetchLogsRange(read);
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : '';
-          if (!/pruned|limit exceeded|block range|too many results|history unavailable/i.test(msg)) throw err;
-          // Pruned/rate-limited RPC: proceed to strict live head() cryptographic check below.
-          options?.onProgress?.({ phase: 'logs', done: 1, total: 1 });
-          deltaLogs = [];
+          const isPrunedOrLimited = /pruned|limit exceeded|block range|too many results|history unavailable/i.test(msg);
+          if (!isPrunedOrLimited) throw err;
+          if (options?.fallbackRead !== undefined) {
+            deltaLogs = await fetchLogsRange(options.fallbackRead);
+          } else {
+            // Proceed to strict cryptographic head() check below; if any insert was missed,
+            // it fails closed with HISTORY_INCOMPLETE.
+            options?.onProgress?.({ phase: 'logs', done: 1, total: 1 });
+            deltaLogs = [];
+          }
         }
         logs = [...baseLogs, ...deltaLogs];
       }

@@ -5,6 +5,13 @@ import { validateSdkConfiguration } from './sdk-runtime.ts';
 export const TESTNET_RPC: string = 'https://bsc-testnet-rpc.publicnode.com';
 export const TESTNET_RPC_ALTERNATE: string = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
 export const TESTNET_RPCS: readonly string[] = Object.freeze([TESTNET_RPC, TESTNET_RPC_ALTERNATE]);
+export const OPBNB_TESTNET_RPC: string = 'https://opbnb-testnet-rpc.bnbchain.org';
+export const OPBNB_TESTNET_RPCS: readonly string[] = Object.freeze([OPBNB_TESTNET_RPC]);
+export type BnbNetworkId = 'bsc-testnet' | 'opbnb-testnet';
+export const NETWORK_CONFIGS: Readonly<Record<BnbNetworkId, { readonly chainIdHex: '0x61' | '0x15eb'; readonly chainIdDecimal: 97 | 5611; readonly rpcs: readonly string[] }>> = Object.freeze({
+  'bsc-testnet': Object.freeze({ chainIdHex: '0x61', chainIdDecimal: 97, rpcs: TESTNET_RPCS }),
+  'opbnb-testnet': Object.freeze({ chainIdHex: '0x15eb', chainIdDecimal: 5611, rpcs: OPBNB_TESTNET_RPCS }),
+});
 export const TESTNET_ECHO: string = 'https://api64.ipify.org';
 export const SDK_CLEANUP_DEADLINE_MS: number = 5000;
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -24,6 +31,8 @@ interface TunnelDependencies {
   readonly ready: () => Promise<boolean>;
   readonly send: (url: string, init: RequestInit) => Promise<Response>;
   readonly rpcUrl?: string | (() => string);
+  readonly expectedChainId?: string;
+  readonly preserveTunnelOnHttpStatus?: boolean;
   readonly setupTimeoutMs?: number;
 }
 
@@ -35,6 +44,15 @@ export class RpcCallError extends Error {
     this.name = 'RpcCallError';
     this.code = code;
     this.data = data;
+  }
+}
+
+export class RpcEndpointError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'RpcEndpointError';
+    this.status = status;
   }
 }
 
@@ -71,6 +89,8 @@ export function createProtectedTransport(dependencies: TunnelDependencies): Prot
     signal?.throwIfAborted();
     if (state === 'failed') throw new Error('Protected transport failed; reload required');
   }
+  const expectedChain = dependencies.expectedChainId ?? '0x61';
+  const wrongChainMessage = expectedChain === '0x61' ? 'BSC testnet 97 required' : `Expected BNB chain ${expectedChain}`;
   async function sendRpc(method: RpcMethod, params: readonly JsonValue[], signal: AbortSignal): Promise<unknown> {
     check(signal);
     const requestId = ++id;
@@ -80,7 +100,12 @@ export function createProtectedTransport(dependencies: TunnelDependencies): Prot
     const response = await dependencies.send(rpcEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: requestId, method, params }), redirect: 'error', credentials: 'omit', cache: 'no-store', signal });
     check(signal);
-    if (!response.ok) throw new Error('Protected RPC HTTP failure');
+    if (!response.ok) {
+      if (dependencies.preserveTunnelOnHttpStatus && state === 'ready' && (response.status === 403 || response.status === 429 || response.status >= 500)) {
+        throw new RpcEndpointError(response.status, `Protected RPC endpoint HTTP ${response.status}`);
+      }
+      throw new Error('Protected RPC HTTP failure');
+    }
     const value: unknown = await response.json();
     check(signal);
     if (!object(value) || value.jsonrpc !== '2.0' || value.id !== requestId) throw new Error('Invalid protected RPC response');
@@ -109,7 +134,7 @@ export function createProtectedTransport(dependencies: TunnelDependencies): Prot
       const ready = await dependencies.ready();
       check(signal);
       if (!ready) throw new Error('Tunnel not ready');
-      if (await sendRpc('eth_chainId', [], signal) !== '0x61') throw new Error('BSC testnet 97 required');
+      if (await sendRpc('eth_chainId', [], signal) !== expectedChain) throw new Error(wrongChainMessage);
       check(signal);
       state = 'ready';
     } catch (error: unknown) {
@@ -155,10 +180,11 @@ export function createProtectedTransport(dependencies: TunnelDependencies): Prot
           await ensure(activeSignal);
           const result = await sendRpc(method, params, activeSignal);
           check(activeSignal);
-          if (method === 'eth_chainId' && result !== '0x61') throw new Error('BSC testnet 97 required');
+          if (method === 'eth_chainId' && result !== expectedChain) throw new Error(wrongChainMessage);
           return result;
         }, signal);
       } catch (error: unknown) {
+        if (error instanceof RpcEndpointError && state === 'ready' && method !== 'eth_chainId' && method !== 'eth_sendRawTransaction') throw error;
         if (!(error instanceof RpcCallError) || state !== 'ready' || method === 'eth_chainId') return await failed(error);
         throw error;
       }

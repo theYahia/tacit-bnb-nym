@@ -4,8 +4,8 @@
 // is invoked so initial page paint stays lightweight (<40 KB) instead of eagerly
 // downloading the ~18 MB WASM SDK bundle.
 
-import { createProtectedTransport, TESTNET_RPC, TESTNET_RPCS } from './transport.ts';
-import type { JsonValue, ProtectedTransport, RpcMethod } from './transport.ts';
+import { createProtectedTransport, NETWORK_CONFIGS, TESTNET_RPC, TESTNET_RPCS } from './transport.ts';
+import type { BnbNetworkId, JsonValue, ProtectedTransport, RpcMethod } from './transport.ts';
 
 type MixFetchSdk = typeof import('@nymproject/mix-fetch');
 
@@ -20,7 +20,9 @@ export interface NymRpcTelemetry {
 }
 
 export interface LiveNymOptions {
+  readonly network?: BnbNetworkId;
   readonly rpcUrl?: string;
+  readonly preserveTunnelOnHttpStatus?: boolean;
   readonly connectTimeoutMs?: number;
   readonly iprAttemptTimeoutMs?: number;
   readonly iprMaxAttempts?: number;
@@ -38,8 +40,11 @@ export interface LiveNymTransport extends ProtectedTransport {
   setRpcUrl(url: string): void;
 }
 
-export function validateTestnetRpcUrl(url: string): string {
-  if (!TESTNET_RPCS.includes(url)) throw new Error('UNSUPPORTED_BSC97_RPC_ENDPOINT');
+export function validateTestnetRpcUrl(url: string, network: BnbNetworkId = 'bsc-testnet'): string {
+  const allowed = network === 'bsc-testnet' ? TESTNET_RPCS : NETWORK_CONFIGS[network].rpcs;
+  if (!allowed.includes(url)) {
+    throw new Error(network === 'bsc-testnet' ? 'UNSUPPORTED_BSC97_RPC_ENDPOINT' : 'UNSUPPORTED_BNB_RPC_ENDPOINT');
+  }
   return url;
 }
 
@@ -72,7 +77,9 @@ function sleep(ms: number): Promise<void> {
 }
 
 export function createLiveNymTransport(options: LiveNymOptions = {}): LiveNymTransport {
-  let rpcEndpoint = validateTestnetRpcUrl(options.rpcUrl ?? TESTNET_RPC);
+  const network: BnbNetworkId = options.network ?? 'bsc-testnet';
+  const netCfg = NETWORK_CONFIGS[network];
+  let rpcEndpoint = validateTestnetRpcUrl(options.rpcUrl ?? (network === 'bsc-testnet' ? TESTNET_RPC : netCfg.rpcs[0]), network);
   let rpcHost = new URL(rpcEndpoint).host;
   const connectTimeoutMs = options.connectTimeoutMs ?? 60_000;
   const iprAttemptTimeoutMs = options.iprAttemptTimeoutMs ?? 25_000;
@@ -134,6 +141,8 @@ export function createLiveNymTransport(options: LiveNymOptions = {}): LiveNymTra
 
   const inner = createProtectedTransport({
     rpcUrl: (): string => rpcEndpoint,
+    expectedChainId: netCfg.chainIdHex,
+    preserveTunnelOnHttpStatus: options.preserveTunnelOnHttpStatus ?? false,
     setupTimeoutMs: Math.max(120_000, connectTimeoutMs * setupMaxAttempts),
     setup: setupTunnel,
     disconnect: async (): Promise<void> => {
@@ -201,7 +210,7 @@ export function createLiveNymTransport(options: LiveNymOptions = {}): LiveNymTra
     state: inner.state.bind(inner),
     rpcUrl: (): string => rpcEndpoint,
     setRpcUrl: (url: string): void => {
-      rpcEndpoint = validateTestnetRpcUrl(url);
+      rpcEndpoint = validateTestnetRpcUrl(url, network);
       rpcHost = new URL(rpcEndpoint).host;
     },
     disconnect: async (): Promise<void> => {

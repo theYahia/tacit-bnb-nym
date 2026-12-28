@@ -138,18 +138,19 @@ export class ProductionPrivateWallet {
     }
   }
   build(history: ProductionHistory, request: PayoutRequest, operation: PayoutOperation, pool: string, feeWei: bigint,
-    chainId: bigint = 97n, token: string = ZERO): PrivatePayoutBuild {
+    chainId: bigint = 97n, token: string = ZERO, relayer: string = ZERO): PrivatePayoutBuild {
     if (chainId !== 97n && chainId !== 1337n) throw new Error('PRIVATE_REQUEST');
     history = snapshotHistory(history);
     request = { recipient: request.recipient, amount: request.amount, amountWei: request.amountWei };
     if (!/^0x[0-9a-fA-F]{40}$/.test(pool) || BigInt(pool) === 0n || !/^0x[0-9a-fA-F]{40}$/.test(token) ||
+        !/^0x[0-9a-fA-F]{40}$/.test(relayer) ||
         operation !== 'payment' && operation !== 'exit' || typeof feeWei !== 'bigint' || feeWei < 0n || feeWei >= VMAX ||
         typeof request.amountWei !== 'bigint' || request.amountWei <= 0n || request.amountWei >= VMAX ||
         !/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,18})?$/.test(request.amount) || request.amount.length > 56) throw new Error('PRIVATE_REQUEST');
     const [whole, fraction = ''] = request.amount.split('.');
     if (BigInt(whole) * 10n ** 18n + BigInt(fraction.padEnd(18, '0')) !== request.amountWei) throw new Error('PRIVATE_REQUEST');
-    // A fee without an explicitly qualified recipient would revert in TacitEvmPool.
-    if (feeWei !== 0n) throw new Error('PRIVATE_RELAYER_REQUIRED');
+    // A fee without an explicitly qualified non-zero relayer would revert in TacitEvmPool.
+    if (feeWei !== 0n && BigInt(relayer) === 0n) throw new Error('PRIVATE_RELAYER_REQUIRED');
     if (operation === 'payment') {
       if (!request.recipient.startsWith('bp1') || request.recipient.trim() !== request.recipient) throw new Error('PRIVATE_RECIPIENT');
       recipientOf(this.#keys, request.recipient);
@@ -190,7 +191,7 @@ export class ProductionPrivateWallet {
       memos[1] = hex(note.memo);
     }
     const extData = Object.freeze({ recipient: operation === 'exit' ? request.recipient : ZERO,
-      extAmount: operation === 'exit' ? -request.amountWei : 0n, relayer: ZERO, fee: feeWei, memo0: memos[0], memo1: memos[1] });
+      extAmount: operation === 'exit' ? -request.amountWei : 0n, relayer: feeWei > 0n ? relayer : ZERO, fee: feeWei, memo0: memos[0], memo1: memos[1] });
     const witnessRequest: WitnessRequest = { asset, leaves: [...history.leaves],
       inputs: [selected[0] ? { ...selected[0] } : null, selected[1] ? { ...selected[1] } : null], outputs,
       extAmount: extData.extAmount, fee: feeWei, extDataHash: extDataHash({ chainId, pool, ...extData }) };

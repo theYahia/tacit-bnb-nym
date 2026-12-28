@@ -117,18 +117,49 @@ test('checkpoint-accelerated history survives pruned RPCs via live blockHash + h
     { pool, fromBlock: '0x1', headSelector: '0x8f7dcfa3', transactTopic: topic },
     prunedRead,
     undefined,
-    { checkpoint: { throughBlock: '0x10', logs: [cpLog] } },
+    { checkpoint: { throughBlock: '0x10', root: '0x' + word(root1), leavesCount: 2, logs: [cpLog] } },
   );
   assert.deepEqual(verified.leaves, [41n, 42n]);
 
+  // When on-chain head() advances >9,000 blocks after checkpoint, history() MUST scan the
+  // full [cp+1 .. tip] delta (never skipping older deposits!) and succeed cleanly.
+  const root2 = zk.tree([41n, 42n, 43n, 44n]).root;
+  const newDepositLog = {
+    address: pool, removed: false, blockHash: '0x' + 'ef'.repeat(32), blockNumber: '0x200',
+    transactionHash: '0x' + 'fe'.repeat(32), transactionIndex: '0x0', logIndex: '0x0',
+    topics: [topic, '0x' + word(0n), '0x' + word(0n)],
+    data: '0x' + [43n, 44n, 2n, root2, 0n, 0n, 0n, 0n, 320n, 352n, 0n, 0n].map(word).join(''),
+  };
+  const fullDeltaRead = async (method: string, params: readonly unknown[]): Promise<unknown> => {
+    if (method === 'eth_getBlockByNumber') {
+      if (params[0] === 'latest' || params[0] === tipNumber) return { hash: tipHash, number: tipNumber };
+      if (params[0] === '0x10') return { hash: cpBlockHash, number: '0x10' };
+      if (params[0] === '0x200') return { hash: '0x' + 'ef'.repeat(32), number: '0x200' };
+      throw new Error('UNEXPECTED_BLOCK');
+    }
+    if (method === 'eth_getLogs') {
+      const f = params[0] as { fromBlock: string; toBlock: string };
+      return BigInt(f.fromBlock) <= 0x200n && BigInt(f.toBlock) >= 0x200n ? [newDepositLog] : [];
+    }
+    if (method === 'eth_call') return '0x' + word(root2) + word(4n);
+    throw new Error('UNEXPECTED_' + method);
+  };
+  const recoveredNewDeposit = await core.history(
+    { pool, fromBlock: '0x1', headSelector: '0x8f7dcfa3', transactTopic: topic },
+    fullDeltaRead,
+    undefined,
+    { checkpoint: { throughBlock: '0x10', root: '0x' + word(root1), leavesCount: 2, logs: [cpLog] } },
+  );
+  assert.deepEqual(recoveredNewDeposit.leaves, [41n, 42n, 43n, 44n]);
+
   // If on-chain head() has newer inserts missing from pruned delta scan, MUST fail closed!
   const staleHeadRead = async (method: string, params: readonly unknown[]): Promise<unknown> => {
-    if (method === 'eth_call') return '0x' + word(zk.tree([41n, 42n, 43n, 44n]).root) + word(4n);
+    if (method === 'eth_call') return '0x' + word(root2) + word(4n);
     return await prunedRead(method, params);
   };
   await assert.rejects(
     core.history({ pool, fromBlock: '0x1', headSelector: '0x8f7dcfa3', transactTopic: topic }, staleHeadRead, undefined,
-      { checkpoint: { throughBlock: '0x10', logs: [cpLog] } }),
+      { checkpoint: { throughBlock: '0x10', root: '0x' + word(root1), leavesCount: 2, logs: [cpLog] } }),
     /HISTORY_INCOMPLETE/,
   );
 });

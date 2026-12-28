@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createNymBnbProvider, Eip1193ProviderError } from '../src/sdk/nym-bnb-provider.ts';
 import type { LiveNymOptions, LiveNymTransport } from '../src/protected/nym-live.ts';
-import { RpcCallError, TESTNET_RPC, TESTNET_RPC_ALTERNATE } from '../src/protected/transport.ts';
+import { OPBNB_TESTNET_RPC, RpcCallError, RpcEndpointError, TESTNET_RPC, TESTNET_RPC_ALTERNATE } from '../src/protected/transport.ts';
 
 function fakeTransport(
   opts: LiveNymOptions,
@@ -114,4 +114,72 @@ test('EIP-1193 provider preserves JSON-RPC execution reverts without latching tr
     (err: unknown) => err instanceof Eip1193ProviderError && err.code === 3 && err.data === '0xabcd',
   );
   assert.equal(provider.state(), 'ready');
+});
+
+test('EIP-1193 provider reuses live WASM singleton via setRpcUrl() on HTTP 503 failover without calling setup twice', async () => {
+  let connectCount = 0;
+  let disconnectCount = 0;
+  const provider = createNymBnbProvider({
+    rpcEndpoints: [TESTNET_RPC, TESTNET_RPC_ALTERNATE],
+    createTransport: (opts) => {
+      let state: 'idle' | 'connecting' | 'ready' | 'failed' = 'idle';
+      let currentUrl = opts.rpcUrl ?? TESTNET_RPC;
+      return {
+        state: () => state,
+        rpcUrl: () => currentUrl,
+        setRpcUrl: (next: string) => { currentUrl = next; },
+        tunnelState: async () => ({ state }),
+        async connect(): Promise<void> {
+          connectCount++;
+          if (connectCount > 1) throw new Error('tunnel already initialised; setupMixTunnel can only be called once');
+          state = 'ready';
+        },
+        async disconnect(): Promise<void> { disconnectCount++; state = 'failed'; },
+        async echo(): Promise<string> { return '198.51.100.77'; },
+        async rpc(method): Promise<unknown> {
+          if (method === 'eth_chainId') return '0x61';
+          if (method === 'eth_blockNumber' && currentUrl === TESTNET_RPC) {
+            throw new RpcEndpointError(503, 'Protected RPC endpoint HTTP 503');
+          }
+          if (method === 'eth_blockNumber' && currentUrl === TESTNET_RPC_ALTERNATE) return '0x9000001';
+          return '0x0';
+        },
+      };
+    },
+  });
+
+  assert.equal(await provider.request({ method: 'eth_blockNumber' }), '0x9000001');
+  assert.equal(connectCount, 1, 'must NOT call setupMixTunnel a second time on live-tunnel RPC failover');
+  assert.equal(disconnectCount, 0, 'must keep live Nym WASM tunnel alive across endpoint switch');
+  assert.equal(provider.activeRpcUrl(), TESTNET_RPC_ALTERNATE);
+  assert.equal(provider.state(), 'ready');
+});
+
+test('EIP-1193 provider supports opBNB Testnet (chain 0x15eb) strictly over allowlisted Nym RPC', async () => {
+  const provider = createNymBnbProvider({
+    network: 'opbnb-testnet',
+    createTransport: (opts) => {
+      assert.equal(opts.network, 'opbnb-testnet');
+      assert.equal(opts.rpcUrl, OPBNB_TESTNET_RPC);
+      let state: 'idle' | 'ready' | 'failed' = 'idle';
+      return {
+        state: () => state,
+        rpcUrl: () => OPBNB_TESTNET_RPC,
+        setRpcUrl: () => {},
+        tunnelState: async () => ({ state }),
+        async connect(): Promise<void> { state = 'ready'; },
+        async disconnect(): Promise<void> { state = 'failed'; },
+        async echo(): Promise<string> { return '198.51.100.77'; },
+        async rpc(method): Promise<unknown> {
+          if (method === 'eth_chainId') return '0x15eb';
+          if (method === 'eth_blockNumber') return '0x2a';
+          return '0x0';
+        },
+      };
+    },
+  });
+  assert.equal(provider.network, 'opbnb-testnet');
+  assert.equal(provider.chainId, '0x15eb');
+  assert.equal(provider.activeRpcUrl(), OPBNB_TESTNET_RPC);
+  assert.equal(await provider.request({ method: 'eth_blockNumber' }), '0x2a');
 });

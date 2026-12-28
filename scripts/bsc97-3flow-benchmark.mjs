@@ -20,12 +20,16 @@ import { resolve } from 'node:path';
 import { launchHeadlessBrowser } from './playwright-chrome.ts';
 import { createServer } from 'vite';
 import { PROTECTED_CSP } from '../src/protected/csp.ts';
-import { TESTNET_ECHO, TESTNET_RPC } from '../src/protected/transport.ts';
+import { OPBNB_TESTNET_RPC, TESTNET_ECHO, TESTNET_RPC, TESTNET_RPC_ALTERNATE } from '../src/protected/transport.ts';
+import { buildPoolSnapshotCalls, encodeAggregate3, MULTICALL3_ADDRESS } from '../src/bnb/multicall3.ts';
 
 const root = resolve(import.meta.dirname, '..');
 process.chdir(root);
-const E2E_FILE = resolve(root, 'evidence', 'bsc97-live-e2e.json');
-const OUT_FILE = resolve(root, 'evidence', 'bsc97-3flow-benchmark.json');
+const BEP20_E2E_FILE = resolve(root, 'reports', 'bsc97-bep20-relayer-e2e-2026-12-28.json');
+const outIdx = process.argv.indexOf('--out');
+const OUT_FILE = outIdx !== -1
+  ? resolve(root, process.argv[outIdx + 1])
+  : resolve(root, 'reports', 'bsc97-4flow-benchmark-2026-12-28.json');
 
 const pairsIdx = process.argv.indexOf('--pairs');
 const WARM_PAIRS = pairsIdx !== -1 ? Number(process.argv[pairsIdx + 1]) : 10;
@@ -33,12 +37,20 @@ if (!Number.isSafeInteger(WARM_PAIRS) || WARM_PAIRS < 3 || WARM_PAIRS > 15) {
   throw new Error('INVALID_PAIRS: expected 3..15');
 }
 
-const e2e = JSON.parse(await readFile(E2E_FILE, 'utf8'));
+const e2e = JSON.parse(await readFile(BEP20_E2E_FILE, 'utf8'));
 const pool = e2e.contracts.pool;
+const assetAddr = e2e.contracts.bep20Contract;
 const fromBlock = e2e.contracts.deployBlock;
-const headSelector = e2e.contracts.headSelector;
-const txHash = e2e.txs.publicWithdraw.hash;
-const toBlock = e2e.txs.publicWithdraw.blockNumber;
+const toBlock = e2e.contracts.throughBlock;
+const headSelector = '0x8f7dcfa3';
+const txHash = e2e.txs.gaslessRelayerExit.hash;
+const exitRecipient = e2e.gaslessRelayerProof.freshRecipient;
+const multicall3Calldata = encodeAggregate3(buildPoolSnapshotCalls({
+  pool,
+  exitRecipient,
+  checkpointRoot: e2e.contracts.canonicalRoot,
+  tokenAddress: assetAddr,
+}));
 
 function quantile(sorted, q) {
   if (sorted.length === 0) return null;
@@ -69,20 +81,25 @@ try {
   await server.listen();
   browser = await launchHeadlessBrowser();
 
-  // Direct context
+  // Direct context (explicit clearnet diagnostic baseline)
   const directCtx = await browser.newContext();
   const directPage = await directCtx.newPage();
   directPage.setDefaultTimeout(120000);
-  await directPage.goto('http://127.0.0.1:4177/', { waitUntil: 'load' });
+  await directPage.goto('http://127.0.0.1:4177/preflight.html', { waitUntil: 'load' });
 
   // Nym CSP-protected context
   const nymCtx = await browser.newContext();
   let nymDirectRpcAttempts = 0;
   let nymDirectEchoAttempts = 0;
+  const blockedRpcOrigins = new Set([
+    new URL(TESTNET_RPC).origin,
+    new URL(TESTNET_RPC_ALTERNATE).origin,
+    new URL(OPBNB_TESTNET_RPC).origin,
+  ]);
   nymCtx.on('request', (req) => {
     try {
       const origin = new URL(req.url()).origin;
-      if (origin === new URL(TESTNET_RPC).origin) nymDirectRpcAttempts++;
+      if (blockedRpcOrigins.has(origin)) nymDirectRpcAttempts++;
       if (origin === new URL(TESTNET_ECHO).origin) nymDirectEchoAttempts++;
     } catch {}
   });
@@ -96,7 +113,7 @@ try {
   const connectStart = Date.now();
   await nymPage.evaluate(async () => {
     const { createLiveNymTransport } = await import('/src/protected/nym-live.ts');
-    const t = createLiveNymTransport({ connectTimeoutMs: 90000, iprAttemptTimeoutMs: 20000, iprMaxAttempts: 3 });
+    const t = createLiveNymTransport({ preserveTunnelOnHttpStatus: true, connectTimeoutMs: 90000, iprAttemptTimeoutMs: 20000, iprMaxAttempts: 3 });
     await t.connect();
     globalThis.__nymBench = t;
   });
@@ -126,7 +143,7 @@ try {
   }
 
   async function runFlowOnPage(page, route, flowId) {
-    return await page.evaluate(async ({ route, flowId, rpcUrl, pool, fromBlock, toBlock, headSelector, txHash }) => {
+    return await page.evaluate(async ({ route, flowId, rpcUrl, pool, fromBlock, toBlock, headSelector, txHash, multicall3Addr, multicall3Data }) => {
       let id = 0;
       async function callRpc(method, params) {
         if (route === 'nym') return await globalThis.__nymBench.rpc(method, params);
@@ -149,15 +166,15 @@ try {
           if (cid !== '0x61') throw new Error('CHAIN');
           const blk = await callRpc('eth_getBlockByNumber', [toBlock, false]);
           if (!blk?.hash) throw new Error('BLOCK');
-          const head = await callRpc('eth_call', [{ to: pool, data: headSelector }, toBlock]);
+          const head = await callRpc('eth_call', [{ to: pool, data: headSelector }, 'latest']);
           if (typeof head !== 'string' || !head.startsWith('0x')) throw new Error('HEAD');
           const logs = await callRpc('eth_getLogs', [{ address: pool, fromBlock, toBlock }]);
           if (!Array.isArray(logs) || logs.length < 3) throw new Error('LOGS_SHORT');
         } else if (flowId === 'POOL_RECOVERY_READ_ONLY') {
           const cid = await callRpc('eth_chainId', []);
           if (cid !== '0x61') throw new Error('CHAIN');
-          const head = await callRpc('eth_call', [{ to: pool, data: headSelector }, toBlock]);
-          if (typeof head !== 'string') throw new Error('HEAD');
+          const head = await callRpc('eth_call', [{ to: pool, data: headSelector }, 'latest']);
+          if (typeof head !== 'string' || !head.startsWith('0x')) throw new Error('HEAD');
           const logs = await callRpc('eth_getLogs', [{ address: pool, fromBlock, toBlock }]);
           if (!Array.isArray(logs) || logs.length < 3) throw new Error('LOGS_SHORT');
         } else if (flowId === 'POOL_RECEIPT_CONFIRMATION') {
@@ -167,15 +184,47 @@ try {
           if (!tx || tx.hash.toLowerCase() !== txHash.toLowerCase()) throw new Error('TX');
           const blk = await callRpc('eth_getBlockByNumber', [receipt.blockNumber, false]);
           if (!blk || blk.hash !== receipt.blockHash) throw new Error('BLOCK_MATCH');
+        } else if (flowId === 'POOL_MULTICALL3_SNAPSHOT') {
+          // Single-round-trip Multicall3 aggregate3 reading head(), everKnownRoot(), rootSize(), pool & exit balances
+          const out = await callRpc('eth_call', [{ to: multicall3Addr, data: multicall3Data }, 'latest']);
+          if (typeof out !== 'string' || out.length < 256) throw new Error('MULTICALL3_SHORT');
         } else throw new Error('UNKNOWN_FLOW');
         return { status: 'succeeded', elapsedMs: performance.now() - t0 };
       } catch (err) {
         return { status: 'failed', elapsedMs: performance.now() - t0, error: err instanceof Error ? err.message : 'ERR' };
       }
-    }, { route, flowId, rpcUrl: TESTNET_RPC, pool, fromBlock, toBlock, headSelector, txHash });
+    }, { route, flowId, rpcUrl: TESTNET_RPC, pool, fromBlock, toBlock, headSelector, txHash, multicall3Addr: MULTICALL3_ADDRESS, multicall3Data: multicall3Calldata });
   }
 
-  const flows = ['POOL_HISTORY', 'POOL_RECOVERY_READ_ONLY', 'POOL_RECEIPT_CONFIRMATION'];
+  // Verify 2nd official BSC97 RPC (bnbchain.org) + opBNB Testnet (0x15eb) through the SAME live Nym tunnel!
+  const alternateRpcProbe = await nymPage.evaluate(async (altUrl) => {
+    const t0 = performance.now();
+    try {
+      globalThis.__nymBench.setRpcUrl(altUrl);
+      const chainId = await globalThis.__nymBench.rpc('eth_chainId', []);
+      const block = await globalThis.__nymBench.rpc('eth_blockNumber', []);
+      return { ok: chainId === '0x61', rpcUrl: altUrl, chainId, block, elapsedMs: Math.round((performance.now() - t0) * 10) / 10 };
+    } catch (err) {
+      return { ok: false, rpcUrl: altUrl, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, TESTNET_RPC_ALTERNATE);
+  await nymPage.evaluate((primaryUrl) => { globalThis.__nymBench.setRpcUrl(primaryUrl); }, TESTNET_RPC);
+
+  const opBnbProbe = await nymPage.evaluate(async (opUrl) => {
+    const t0 = performance.now();
+    try {
+      const { createLiveNymTransport } = await import('/src/protected/nym-live.ts');
+      const opTransport = createLiveNymTransport({ network: 'opbnb-testnet', rpcUrl: opUrl, preserveTunnelOnHttpStatus: true });
+      const chainId = await opTransport.rpc('eth_chainId', []);
+      const block = await opTransport.rpc('eth_blockNumber', []);
+      return { ok: chainId === '0x15eb', rpcUrl: opUrl, chainId, block, elapsedMs: Math.round((performance.now() - t0) * 10) / 10 };
+    } catch (err) {
+      return { ok: false, rpcUrl: opUrl, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, OPBNB_TESTNET_RPC);
+  console.error(`[bench] Multi-RPC probes: altBSC97=${alternateRpcProbe.ok} (${alternateRpcProbe.elapsedMs ?? 'err'}ms), opBNB=${opBnbProbe.ok} (${opBnbProbe.elapsedMs ?? 'err'}ms)`);
+
+  const flows = ['POOL_HISTORY', 'POOL_RECOVERY_READ_ONLY', 'POOL_RECEIPT_CONFIRMATION', 'POOL_MULTICALL3_SNAPSHOT'];
   const samples = [];
   for (let pairId = 0; pairId <= WARM_PAIRS; pairId++) {
     const phase = pairId === 0 ? 'cold' : 'warm';
@@ -184,9 +233,10 @@ try {
       const order = pairId % 2 === 0 && pairId !== 0 ? ['nym', 'direct'] : ['direct', 'nym'];
       for (const route of order) {
         const res = await runFlowOnPage(route === 'nym' ? nymPage : directPage, route, flowId);
-        samples.push({ pairId, phase, flowId, route, status: res.status, elapsedMs: Math.round(res.elapsedMs * 10) / 10 });
+        samples.push({ pairId, phase, flowId, route, status: res.status, elapsedMs: Math.round(res.elapsedMs * 10) / 10, ...(res.error ? { error: res.error } : {}) });
       }
     }
+    await new Promise((r) => setTimeout(r, 250));
     console.error(`[bench] Completed pair ${pairId}/${WARM_PAIRS} (${phase})`);
   }
 
@@ -198,6 +248,10 @@ try {
     warmSummary.push(summarize(samples, flowId, 'nym'));
   }
 
+  const histNym = warmSummary.find((s) => s.flowId === 'POOL_HISTORY' && s.route === 'nym')?.medianMs ?? null;
+  const mcNym = warmSummary.find((s) => s.flowId === 'POOL_MULTICALL3_SNAPSHOT' && s.route === 'nym')?.medianMs ?? null;
+  const multicall3SpeedupRatio = histNym && mcNym ? Math.round((histNym / mcNym) * 100) / 100 : null;
+
   const matchedWarmDeltas = [];
   for (let pairId = 1; pairId <= WARM_PAIRS; pairId++) {
     for (const flowId of flows) {
@@ -208,10 +262,12 @@ try {
   }
 
   const report = {
-    schema: 'tacit-bsc97-3flow-benchmark/1',
+    schema: 'tacit-bsc97-4flow-benchmark/2',
     completedAt: new Date().toISOString(),
     chainId: 97,
     rpc: TESTNET_RPC,
+    alternateRpc: TESTNET_RPC_ALTERNATE,
+    opBnbRpc: OPBNB_TESTNET_RPC,
     echoService: TESTNET_ECHO,
     pool,
     fromBlock,
@@ -221,6 +277,9 @@ try {
     tunnelSetupMs,
     nymDirectRpcAttempts,
     nymDirectEchoAttempts,
+    multicall3SpeedupRatio,
+    alternateRpcProbe,
+    opBnbProbe,
     echoComparison: {
       pairs: echoPairs.length,
       differingPairs: echoPairs.filter((p) => p.ipDiffers).length,

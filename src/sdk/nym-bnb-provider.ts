@@ -6,8 +6,8 @@
 
 import { createLiveNymTransport, validateTestnetRpcUrl } from '../protected/nym-live.ts';
 import type { LiveNymOptions, LiveNymTransport, NymRpcTelemetry } from '../protected/nym-live.ts';
-import { RpcCallError, TESTNET_RPC, TESTNET_RPC_ALTERNATE } from '../protected/transport.ts';
-import type { JsonValue, RpcMethod } from '../protected/transport.ts';
+import { NETWORK_CONFIGS, RpcCallError, TESTNET_RPC, TESTNET_RPC_ALTERNATE } from '../protected/transport.ts';
+import type { BnbNetworkId, JsonValue, RpcMethod } from '../protected/transport.ts';
 
 const ALLOWED_METHODS: ReadonlySet<string> = new Set<RpcMethod>([
   'eth_chainId',
@@ -40,7 +40,8 @@ export type NymProviderEvent = 'connect' | 'disconnect' | 'chainChanged' | 'tele
 
 export interface NymBnbProvider extends Eip1193Provider {
   readonly isNymMixnet: true;
-  readonly chainId: '0x61';
+  readonly network: BnbNetworkId;
+  readonly chainId: '0x61' | '0x15eb';
   activeRpcUrl(): string;
   state(): 'idle' | 'connecting' | 'ready' | 'failed';
   connect(): Promise<void>;
@@ -48,6 +49,7 @@ export interface NymBnbProvider extends Eip1193Provider {
 }
 
 export interface NymBnbProviderOptions {
+  readonly network?: BnbNetworkId;
   readonly rpcEndpoints?: readonly string[];
   readonly connectTimeoutMs?: number;
   readonly iprAttemptTimeoutMs?: number;
@@ -73,7 +75,10 @@ function isRpcMethod(method: string): method is RpcMethod {
 }
 
 export function createNymBnbProvider(options: NymBnbProviderOptions = {}): NymBnbProvider {
-  const endpoints = (options.rpcEndpoints ?? [TESTNET_RPC, TESTNET_RPC_ALTERNATE]).map(validateTestnetRpcUrl);
+  const network: BnbNetworkId = options.network ?? 'bsc-testnet';
+  const netCfg = NETWORK_CONFIGS[network];
+  const defaultEndpoints = network === 'bsc-testnet' ? [TESTNET_RPC, TESTNET_RPC_ALTERNATE] : netCfg.rpcs;
+  const endpoints = (options.rpcEndpoints ?? defaultEndpoints).map((u) => validateTestnetRpcUrl(u, network));
   if (endpoints.length === 0) throw new Error('NYM_PROVIDER_NO_ENDPOINTS');
   const factory = options.createTransport ?? createLiveNymTransport;
   const listeners = new Map<NymProviderEvent, Set<(...args: unknown[]) => void>>();
@@ -92,7 +97,9 @@ export function createNymBnbProvider(options: NymBnbProviderOptions = {}): NymBn
 
   function makeTransport(rpcUrl: string): LiveNymTransport {
     return factory({
+      network,
       rpcUrl,
+      preserveTunnelOnHttpStatus: endpoints.length > 1,
       connectTimeoutMs: options.connectTimeoutMs,
       iprAttemptTimeoutMs: options.iprAttemptTimeoutMs,
       iprMaxAttempts: options.iprMaxAttempts,
@@ -111,7 +118,7 @@ export function createNymBnbProvider(options: NymBnbProviderOptions = {}): NymBn
     }
     transport ??= makeTransport(endpoints[endpointIndex]);
     await transport.connect();
-    emit('connect', { chainId: '0x61', rpcUrl: endpoints[endpointIndex] });
+    emit('connect', { chainId: netCfg.chainIdHex, rpcUrl: endpoints[endpointIndex] });
     return transport;
   }
 
@@ -136,7 +143,7 @@ export function createNymBnbProvider(options: NymBnbProviderOptions = {}): NymBn
       if (firstError instanceof RpcCallError) {
         throw new Eip1193ProviderError(firstError.code, firstError.message, firstError.data);
       }
-      // If a secondary BSC97 RPC endpoint is configured, fail over STRICTLY over Nym
+      // If a secondary allowlisted RPC endpoint is configured, fail over STRICTLY over Nym
       // (never clearnet) for idempotent read methods only (never auto-retry eth_sendRawTransaction!).
       const canFailover = !closed && method !== 'eth_sendRawTransaction' && endpointIndex + 1 < endpoints.length;
       if (!canFailover) {
@@ -146,13 +153,20 @@ export function createNymBnbProvider(options: NymBnbProviderOptions = {}): NymBn
           : new Eip1193ProviderError(4900, firstError instanceof Error ? firstError.message : 'NYM_RPC_FAILED');
       }
       const previous = endpoints[endpointIndex];
-      if (transport !== null) await transport.disconnect().catch((): void => {});
       endpointIndex++;
       const nextRpc = endpoints[endpointIndex];
       emit('rpcFailover', { from: previous, to: nextRpc, route: 'nym-mixnet' });
-      transport = makeTransport(nextRpc);
+      // IMPORTANT: @nymproject/mix-fetch WASM allows setupMixTunnel() once per module instance.
+      // When the live Nym tunnel is still ready, switch the target RPC in-place via setRpcUrl()
+      // instead of disconnecting and re-initializing WASM.
+      if (transport !== null && transport.state() === 'ready') {
+        transport.setRpcUrl(nextRpc);
+      } else {
+        if (transport !== null) await transport.disconnect().catch((): void => {});
+        transport = makeTransport(nextRpc);
+      }
       try {
-        await transport.connect();
+        if (transport.state() !== 'ready') await transport.connect();
         return await transport.rpc(method, params);
       } catch (secondError) {
         if (secondError instanceof RpcCallError) {
@@ -166,7 +180,8 @@ export function createNymBnbProvider(options: NymBnbProviderOptions = {}): NymBn
 
   return {
     isNymMixnet: true,
-    chainId: '0x61',
+    network,
+    chainId: netCfg.chainIdHex,
     activeRpcUrl: (): string => endpoints[endpointIndex],
     state: (): 'idle' | 'connecting' | 'ready' | 'failed' => (closed ? 'failed' : transport?.state() ?? 'idle'),
     async connect(): Promise<void> {

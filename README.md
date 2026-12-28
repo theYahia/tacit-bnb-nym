@@ -45,7 +45,7 @@
 2. **Enforced HTTP CSP & Security Headers (`src/protected/csp.ts`, `vercel.json`, `public/_headers`):** `connect-src 'self' https://validator.nymtech.net wss:`, `X-DNS-Prefetch-Control: off`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Permissions-Policy`. Blocks direct RPC/echo at the browser network stack **even when the JS guard is omitted** (`/bypass-control.html`).
 3. **Fail-Closed Transport Latch (`src/protected/transport.ts`, `src/protected/nym-live.ts`):** Tunnel loss or wrong chain latches permanently to `failed` with **0 clearnet fallback attempts** (`reports/live-bypass-2026-12-28.json`), while upstream HTTP `403`/`429`/`5xx` triggers clean in-place Nym RPC failover (`RpcEndpointError`) without breaking the WASM tunnel.
 4. **Page + Dedicated Worker CDP & OS-Level Airlock Proof (`npm run audit:egress`, `npm run audit:airlock`):** Audits dedicated Nym blob Web Workers (`auditedWorkerTargets: 1`), verifies `0` external Node TCP sockets, and proves live Nym BSC97 scan + Echo succeed inside a **DNS-sinkholed Chromium (`--host-resolver-rules=~NOTFOUND`) + Linux `/proc/net/tcp` airlock (`osProcNetTcpBlockedMatches: 0`)** where direct clearnet fails `4/4`!
-5. **Lightweight Lazy Bundle (`dist/assets/` = 51 MB, `app.js` ~14.1 kB gzip):** Both the UI and `sdk-worker` (`8.86 kB`) lazily import `@nymproject/mix-fetch` (~18.4 MB WASM) on demand, eliminating 18.5 MB of duplicate build artifacts. Circuit binaries verify decoded byte length + SHA-256 cleanly under Brotli/gzip CDN compression.
+5. **Lightweight Lazy Bundle (`dist/assets/` = 51 MB, `app.js` ~22 kB gzip):** Both the UI and `sdk-worker` (`8.86 kB`) lazily import `@nymproject/mix-fetch` (~18.4 MB WASM) on demand, eliminating 18.5 MB of duplicate build artifacts. Circuit binaries verify decoded byte length + SHA-256 cleanly under Brotli/gzip CDN compression.
 
 ---
 
@@ -150,7 +150,7 @@ npm test
 # 3. Build production (dist/) and serve locally with exact Vercel CSP + Brotli/gzip headers
 npm run build
 npm run prod:serve -- --compress
-# Open http://127.0.0.1:4180/ (click "▶ Run 60s Judge Audit" with DevTools -> Network open!)
+# Open http://127.0.0.1:4180/ (click "60s Judge Audit" with DevTools -> Network open!)
 
 # 4. Run autonomous 2-agent P2P settlement, 9-tool MCP server, or universal Nym JSON-RPC proxy
 npm run agent:p2p

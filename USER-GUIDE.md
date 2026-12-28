@@ -41,16 +41,16 @@ Open **`http://127.0.0.1:4180/`** (or `/bsc97.html` — identical flagship dark-
      3. Runs the **9-Vector Bypass Guard** (`fetch`, `XHR`, `sendBeacon`, `EventSource`, topology-bound `WebSocket`, `RTCPeerConnection`, `WebTransport`, `Worker`/`SharedWorker`/`ServiceWorker`, `iframe`).
      4. Verifies live redacted **Nym Exit IP Echo** (`api64.ipify.org`, raw IP redacted to SHA-256 prefix).
      5. Enrolls an ephemeral `bp1` identity and generates + verifies a real **Groth16 BN254 ZK proof** in an isolated Web Worker (`worker-src 'none'`, `connect-src 'self'`).
-   - Toggle between **`tBNB Pool`** (`0x1ec65568…baf3`) and **`tUSD BEP-20`** (`0x4486e029…1f84`, live gasless relayer exit to `0 tBNB` address `0xfff3…b43a`) in the Pool card.
-   - Click **`Run Live 1× 4-Flow Probe via Nym`** under the **Benchmark** tab to measure `POOL_HISTORY`, `POOL_RECOVERY_READ_ONLY`, `POOL_RECEIPT_CONFIRMATION`, and `POOL_MULTICALL3_SNAPSHOT` live in your browser.
+   - Toggle between **`tBNB`** (`0x1ec65568…baf3`) and **`tUSD BEP-20`** (`0x4486e029…1f84`, live gasless relayer exit to `0 tBNB` address `0xfff3…b43a`) in the top privacy bar.
+   - Click **`Run 1× Live`** under the **Bench (4-Flow)** tab to measure `POOL_HISTORY`, `POOL_RECOVERY_READ_ONLY`, `POOL_RECEIPT_CONFIRMATION`, and `POOL_MULTICALL3_SNAPSHOT` live in your browser.
    - Verify **DevTools → Network** and the live KPI strip show **`0` direct requests** to `publicnode.com`, `bnbchain.org`, or `api64.ipify.org`.
-2. **Full Live BSC Testnet (97) Shielded Lifecycle (Optional, Disposable Testnet Key Only):**
+4. **Full Live BSC Testnet (97) Shielded Lifecycle (Optional, Disposable Testnet Key Only):**
    - Export your encrypted `bp1` identity envelope (PBKDF2 600k + AES-256-GCM) so shielded notes survive page reloads.
-   - Run **Deposit** → **Rescan Balance via Nym** → **Private Send (`bp1 → bp1` with change, `msg.value = 0`)** → **Public Exit (`bp1 → fresh 0x`)**.
+   - Run **Deposit** → **Rescan** → **Private Send (`bp1 → bp1` with change, `msg.value = 0`)** → **Gasless Exit (`bp1 → fresh 0x`)**.
    - Every transaction is signed offline (EIP-155, chain 97; key buffer zeroed with `.fill(0)`) and broadcast strictly via `eth_sendRawTransaction` through Nym.
-3. **Independent Pure-HTTP CSP Negative Control (`/bypass-control.html`):**
+5. **Independent Pure-HTTP CSP Negative Control (`/bypass-control.html`):**
    - Intentionally omits the JS guard (`fetch` stays writable). Trigger direct `fetch`/`XHR` to watch the browser reject both via `Content-Security-Policy` (`SecurityPolicyViolationEvent`, `0` HTTP responses), then run Nym `eth_chainId` under the exact same policy (`0x61`).
-4. **Transport Preflight Baseline (`/preflight.html`):**
+6. **Transport Preflight Baseline (`/preflight.html`):**
    - Explicit clearnet diagnostic baseline vs Nym mixnet preflight on chain 97.
 
 ---

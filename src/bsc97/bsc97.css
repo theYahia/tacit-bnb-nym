@@ -421,7 +421,7 @@ td a:hover { text-decoration: underline; text-underline-offset: 2px; }
   font-size: 12px;
 }
 .vec:nth-child(3n) { border-right: 0; }
-.vec:nth-child(n+4) { border-bottom: 0; }
+.vec:nth-child(n+7) { border-bottom: 0; }
 .vec span { color: var(--ink-dim); }
 .vec strong { font-size: 11px; color: var(--muted); }
 .vec strong::before { content: "["; color: var(--border-strong); margin-right: 3px; }
@@ -446,7 +446,7 @@ td a:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 /* TUI Tabs */
 .panel-tabbed { padding-top: 14px; }
-.tabs { display: inline-flex; gap: 6px; }
+.tabs { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
 .tab {
   height: 28px;
   padding: 0 10px;
@@ -457,7 +457,56 @@ td a:hover { text-decoration: underline; text-underline-offset: 2px; }
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
+
+/* 1-Click Judge Audit Strip */
+.audit-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  background: #05080c;
+  font-size: 11px;
+}
+.audit-step { color: var(--muted); white-space: nowrap; }
+.audit-step[data-step="busy"] { color: var(--ink); }
+.audit-step[data-step="ok"] { color: var(--accent); font-weight: 700; }
+.audit-step[data-step="error"] { color: var(--danger); font-weight: 700; }
+.asset-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  background: #05080c;
+}
+.asset-toggle .asset-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.asset-toggle .asset-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.asset-toggle .asset-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.faucet-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0;
+}
+.faucet-hint a { color: var(--accent); text-decoration: none; }
+.faucet-hint a:hover { text-decoration: underline; }
 .tab:hover { color: var(--ink); border-color: var(--border-strong); background: var(--bg); }
 .tab[aria-selected="true"] {
   background: var(--accent-soft);

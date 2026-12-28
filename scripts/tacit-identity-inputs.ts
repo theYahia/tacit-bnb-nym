@@ -5,5 +5,5 @@
 export const RELEASE_IDENTITY_INPUTS: readonly string[] = Object.freeze([
   'src', 'scripts', 'tests', 'vendor', 'prover', 'package.json', 'package-lock.json',
   'tsconfig.json', 'vite.config.ts', 'index.html', 'protected.html',
-  'bypass-control.html', 'bsc97.html', 'README.md', 'USER-GUIDE.md',
+  'bypass-control.html', 'bsc97.html', 'preflight.html', 'README.md', 'USER-GUIDE.md',
 ]);

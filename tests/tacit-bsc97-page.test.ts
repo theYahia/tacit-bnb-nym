@@ -3,14 +3,17 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PROTECTED_CSP, PROOF_WORKER_CSP, SDK_WORKER_CSP } from '../src/protected/csp.ts';
 
-test('bsc97 live page enforces 6-vector guard, no-referrer, no unsafe DOM sinks, dynamic report, and live auditor', (): void => {
+test('bsc97 flagship page (and identical index.html) enforces 9-vector guard, no-referrer, no unsafe DOM sinks, 4-flow report, and 1-click judge audit', (): void => {
   const html = readFileSync(new URL('../bsc97.html', import.meta.url), 'utf8');
+  const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../src/bsc97/app.ts', import.meta.url), 'utf8');
   const nymLive = readFileSync(new URL('../src/protected/nym-live.ts', import.meta.url), 'utf8');
 
+  assert.equal(indexHtml, html, 'index.html and bsc97.html must remain identical flagship entrypoints');
   assert.match(html, /name="referrer" content="no-referrer"/);
   assert.match(html, /src="\/src\/bsc97\/app\.ts"/);
-  for (const id of ['aud-rpc', 'aud-echo', 'aud-wss', 'aud-other', 'btn-scan-pool', 'btn-bypass-check',
+  for (const id of ['aud-rpc', 'aud-echo', 'aud-gw', 'aud-wss', 'aud-other', 'btn-scan-pool', 'btn-judge-audit',
+    'btn-asset-tbnb', 'btn-asset-tusd', 'btn-bypass-check', 'm-guard-wt', 'm-guard-worker', 'm-guard-iframe',
     'btn-prove', 'btn-broadcast', 'btn-live-3flow', 'btn-env-export', 'btn-env-import', 'wallet-action', 'rpc-select']) {
     assert.ok(html.includes(`id="${id}"`), `bsc97.html missing #${id}`);
   }
@@ -19,7 +22,7 @@ test('bsc97 live page enforces 6-vector guard, no-referrer, no unsafe DOM sinks,
   assert.match(app, /PerformanceObserver/);
   assert.match(app, /secret\.fill\(0\)/);
   assert.match(app, /keyField\.value = ''/);
-  assert.match(app, /bsc97-3flow-benchmark-2026-12-27\.json/);
+  assert.match(app, /bsc97-4flow-benchmark-2026-12-28\.json/);
   assert.match(app, /encryptIdentityEnvelope/);
   assert.match(app, /decryptIdentityEnvelope/);
   assert.doesNotMatch(app, /innerHTML|localStorage|sessionStorage|indexedDB|window\.ethereum/);
@@ -67,23 +70,39 @@ test('static hosting configs (vercel.json and public/_headers) match exact HTTP 
   assert.ok(netlify.includes('immutable'));
 });
 
-test('committed contracts/ and reports/ contain verified BSC97 sources and redacted zero-leak receipts', (): void => {
+test('committed contracts/ and reports/ contain verified BSC97 sources and synchronized zero-leak receipts', (): void => {
   const poolSol = readFileSync(new URL('../contracts/src/TacitEvmPool.sol', import.meta.url), 'utf8');
   const verifierSol = readFileSync(new URL('../contracts/src/TransactVerifier.sol', import.meta.url), 'utf8');
   assert.match(poolSol, /contract TacitEvmPool/);
   assert.match(verifierSol, /contract TransactVerifier/);
 
-  const e2e = JSON.parse(readFileSync(new URL('../reports/bsc97-live-e2e-2026-12-27.json', import.meta.url), 'utf8'));
-  const bench = JSON.parse(readFileSync(new URL('../reports/bsc97-3flow-benchmark-2026-12-27.json', import.meta.url), 'utf8'));
-  const bypass = JSON.parse(readFileSync(new URL('../reports/live-bypass-2026-12-27.json', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('../reports/manifest.json', import.meta.url), 'utf8'));
+  const e2e = JSON.parse(readFileSync(new URL(`../reports/${manifest.nativeE2e}`, import.meta.url), 'utf8'));
+  const bep20 = JSON.parse(readFileSync(new URL(`../reports/${manifest.bep20RelayerE2e}`, import.meta.url), 'utf8'));
+  const bench = JSON.parse(readFileSync(new URL(`../reports/${manifest.benchmark}`, import.meta.url), 'utf8'));
+  const bypass = JSON.parse(readFileSync(new URL(`../reports/${manifest.bypass}`, import.meta.url), 'utf8'));
+  const egress = JSON.parse(readFileSync(new URL(`../reports/${manifest.egress}`, import.meta.url), 'utf8'));
+  const airlock = JSON.parse(readFileSync(new URL(`../reports/${manifest.airlock}`, import.meta.url), 'utf8'));
 
   assert.equal(e2e.chainId, 97);
   assert.equal(e2e.browserDirectRpcAttempts, 0);
-  assert.equal(bench.plannedExecutions, 66);
+  assert.equal(bep20.chainId, 97);
+  assert.equal(bep20.browserDirectRpcAttempts, 0);
+  assert.equal(bep20.gaslessRelayerProof.freshRecipientNativeTbnbWei, '0');
+  assert.equal(bench.plannedExecutions, 88);
   assert.equal(bench.nymDirectRpcAttempts, 0);
   assert.equal(bench.nymDirectEchoAttempts, 0);
+  assert.equal(bench.alternateRpcProbe.ok, true);
+  assert.equal(bench.opBnbProbe.ok, true);
   assert.equal(bench.echoComparison.differingPairs, 3);
   assert.equal(bypass.gate, 'passed');
   assert.equal(bypass.controls.noDirectResponses, true);
   assert.equal(bypass.controls.noFallbackAttempts, true);
+  assert.equal(bypass.controls.guard.webTransportBlocked, true);
+  assert.equal(bypass.controls.guard.iframeBlocked, true);
+  assert.equal(bypass.controls.guard.blobWorkerBlocked, true);
+  assert.equal(egress.status, 'PASS');
+  assert.ok(egress.auditedWorkerTargets >= 1);
+  assert.equal(airlock.status, 'PASS');
+  assert.equal(airlock.liveNymInsideAirlock.osProcNetTcpBlockedMatches, 0);
 });

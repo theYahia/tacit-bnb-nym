@@ -1,8 +1,10 @@
 import '../style.css';
 import './bsc97.css';
 import { asciiBar, mountMixnetAscii } from '../ascii/mixnet-canvas.ts';
-import benchmarkReport from '../../reports/bsc97-3flow-benchmark-2026-12-27.json';
+import benchmarkReport from '../../reports/bsc97-4flow-benchmark-2026-12-28.json';
 import { BSC97_POOL_CHECKPOINT } from './pool-checkpoint.ts';
+import { BSC97_BEP20_CHECKPOINT } from './bep20-checkpoint.ts';
+import { buildPoolSnapshotCalls, decodeAggregate3Result, decodePoolSnapshot, encodeAggregate3, MULTICALL3_ADDRESS } from '../bnb/multicall3.ts';
 import { installDirectGuard } from '../protected/guard.ts';
 import { createLiveNymTransport } from '../protected/nym-live.ts';
 import type { LiveNymTransport, NymRpcTelemetry } from '../protected/nym-live.ts';
@@ -20,30 +22,74 @@ import { evmPoolKeys, sealNote } from '../../vendor/tacit/dapp/evm-pool-wallet.j
 import type { EvmPoolKeys } from '../../vendor/tacit/dapp/evm-pool-wallet.js';
 import { poseidon2, poseidon3, poseidon4, poseidon5, poseidon7 } from '../../vendor/tacit/dapp/vendor/tacit-poseidon.min.js';
 
-const auditCounts = { self: 0, nym: 0, wss: 0, rpc: 0, echo: 0, other: 0 };
+const auditCounts = { self: 0, nym: 0, gw: 0, nymRpc: 0, rpc: 0, echo: 0, other: 0 };
 const observedWssGateways = new Set<string>();
 
-// Install 6-vector fail-closed direct-transport guard BEFORE any app logic runs.
+// Install 9-vector fail-closed direct-transport guard BEFORE any app logic runs.
 installDirectGuard({
   onWebSocket: (gatewayOrigin): void => {
     observedWssGateways.add(gatewayOrigin);
-    auditCounts.wss = observedWssGateways.size;
+    auditCounts.gw = observedWssGateways.size;
     renderAudit();
   },
 });
 
 const CHAIN_ID = 97n;
 const ZERO = '0x0000000000000000000000000000000000000000';
-const POOL = '0x1ec65568986f5379a4e9f41696fda1849e4cbaf3';
-const EXIT_RECIPIENT = '0x1eb61ec0b51e87a880bc3b7ca162216bf17f9fd4';
-const WITHDRAW_TX = '0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139';
-const DEPLOY_BLOCK = '0x8ff90f1';
-const BENCH_TO_BLOCK = '0x8ff921b';
 const HEAD_SELECTOR = '0x8f7dcfa3'; // head()
-const EVER_KNOWN_ROOT_SELECTOR = '0x8269b1ce'; // everKnownRoot(bytes32)
-const ROOT_SIZE_SELECTOR = '0x6449b364'; // rootSize(bytes32)
 const DEPOSIT_WEI = 1_000_000_000_000_000n; // 0.001 tBNB
 const SCALAR = 115792089237316195423570985008687907852837564279074904382605163141518161494337n;
+
+interface PoolAssetProfile {
+  readonly id: 'tbnb' | 'tusd';
+  readonly symbol: string;
+  readonly pool: string;
+  readonly token: string;
+  readonly deployBlock: string;
+  readonly throughBlock: string;
+  readonly exitRecipient: string;
+  readonly exitTx: string;
+  readonly defaultPoolBal: string;
+  readonly defaultExitBal: string;
+  readonly checkpoint: {
+    readonly throughBlock: string;
+    readonly root: string;
+    readonly leavesCount: number;
+    readonly logs: readonly unknown[];
+  };
+}
+
+const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Object.freeze({
+  tbnb: Object.freeze({
+    id: 'tbnb',
+    symbol: 'tBNB',
+    pool: BSC97_POOL_CHECKPOINT.pool,
+    token: ZERO,
+    deployBlock: '0x8ff90f1',
+    throughBlock: BSC97_POOL_CHECKPOINT.throughBlock,
+    exitRecipient: '0x1eb61ec0b51e87a880bc3b7ca162216bf17f9fd4',
+    exitTx: '0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139',
+    defaultPoolBal: '0.000700 tBNB',
+    defaultExitBal: '0.000300 tBNB',
+    checkpoint: BSC97_POOL_CHECKPOINT,
+  }),
+  tusd: Object.freeze({
+    id: 'tusd',
+    symbol: 'tUSD',
+    pool: BSC97_BEP20_CHECKPOINT.pool,
+    token: BSC97_BEP20_CHECKPOINT.bep20Contract,
+    deployBlock: BSC97_BEP20_CHECKPOINT.deployBlock,
+    throughBlock: BSC97_BEP20_CHECKPOINT.throughBlock,
+    exitRecipient: BSC97_BEP20_CHECKPOINT.exitRecipient,
+    exitTx: BSC97_BEP20_CHECKPOINT.gaslessExitTx,
+    defaultPoolBal: '70.000000 tUSD',
+    defaultExitBal: '29.000000 tUSD (0 tBNB gas!)',
+    checkpoint: BSC97_BEP20_CHECKPOINT,
+  }),
+});
+
+let activeAssetId: 'tbnb' | 'tusd' = 'tbnb';
+function activeProfile(): PoolAssetProfile { return POOL_PROFILES[activeAssetId]; }
 
 const zk = makeEvmPoolZk<PrivateZkOptions>({
   poseidon(values): bigint {
@@ -83,16 +129,16 @@ function textareaEl(id: string): HTMLTextAreaElement {
   if (!(node instanceof HTMLTextAreaElement)) throw new Error('Missing textarea: ' + id);
   return node;
 }
-function formatTbnb(weiInput: string | bigint): string {
+function formatUnits(weiInput: string | bigint, symbol: string): string {
   const wei = typeof weiInput === 'bigint' ? weiInput : BigInt(weiInput);
   const whole = wei / 10n ** 18n;
   const frac = (wei % 10n ** 18n).toString().padStart(18, '0').slice(0, 6);
-  return `${whole}.${frac} tBNB`;
+  return `${whole}.${frac} ${symbol}`;
 }
 function parseTbnbDecimal(raw: string): { readonly amount: string; readonly amountWei: bigint } {
   const trimmed = raw.trim();
   if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,18})?$/.test(trimmed)) {
-    throw new Error('Enter a valid positive tBNB decimal (up to 18 decimals).');
+    throw new Error('Enter a valid positive decimal (up to 18 decimals).');
   }
   const [whole, frac = ''] = trimmed.split('.');
   const wei = BigInt(whole) * 10n ** 18n + BigInt(frac.padEnd(18, '0'));
@@ -135,9 +181,15 @@ function setProgress(wrapId: string, barId: string, pct: number | null): void {
   wrap.hidden = false;
   bar.style.width = `${Math.max(4, Math.min(100, Math.round(pct)))}%`;
 }
+function setAuditStep(id: string, state: 'idle' | 'busy' | 'ok' | 'error', label: string): void {
+  const node = document.getElementById(id);
+  if (!(node instanceof HTMLElement)) return;
+  node.dataset.step = state;
+  const mark = state === 'ok' ? '✓' : state === 'busy' ? '◌' : state === 'error' ? '×' : '';
+  node.textContent = mark ? `${mark} ${label}` : label;
+}
 
-// Live browser resource auditor (PerformanceObserver) — proves zero direct
-// RPC / echo / unknown external network entries in real time.
+// Live browser resource auditor (PerformanceObserver)
 const rpcOrigins = new Set(TESTNET_RPCS.map((url) => new URL(url).origin));
 const echoOrigin = new URL(TESTNET_ECHO).origin;
 
@@ -146,7 +198,9 @@ function renderAudit(): void {
   if (!(selfNode instanceof HTMLElement)) return;
   selfNode.textContent = String(auditCounts.self);
   el('aud-nym').textContent = String(auditCounts.nym);
-  el('aud-wss').textContent = String(auditCounts.wss);
+  const gwNode = document.getElementById('aud-gw');
+  if (gwNode) gwNode.textContent = String(auditCounts.gw);
+  el('aud-wss').textContent = String(auditCounts.nymRpc);
   el('aud-rpc').textContent = String(auditCounts.rpc);
   el('aud-echo').textContent = String(auditCounts.echo);
   el('aud-other').textContent = String(auditCounts.other);
@@ -184,10 +238,10 @@ if (typeof PerformanceObserver === 'function') {
 // Live Nym RPC telemetry stream (latest 20 requests)
 const asciiViz = mountMixnetAscii(el('mixnet-ascii'));
 const telemetryLog: NymRpcTelemetry[] = [];
-let totalNymCalls = 0;
 function appendTelemetry(entry: NymRpcTelemetry): void {
-  totalNymCalls++;
-  auditCounts.wss = totalNymCalls;
+  auditCounts.nymRpc++;
+  // At least 1 active encrypted WSS gateway inside the Nym worker once RPC succeeds
+  if (auditCounts.gw === 0 && entry.status === 'ok') auditCounts.gw = 1;
   renderAudit();
   asciiViz.pulseRpc(entry.method);
   telemetryLog.unshift(entry);
@@ -212,26 +266,27 @@ function appendTelemetry(entry: NymRpcTelemetry): void {
   }
 }
 
-// Dynamically render committed 66-execution benchmark report JSON + live probe slot
+// Dynamically render committed benchmark report JSON + Multicall3 live probe slot
 const FLOW_META: Readonly<Record<string, readonly [string, string]>> = {
   POOL_HISTORY: ['Pool History', '4 · head+logs'],
   POOL_RECOVERY_READ_ONLY: ['Pool Recovery', '3 · head+logs'],
   POOL_RECEIPT_CONFIRMATION: ['Receipt Confirm', '3 · receipt+tx'],
+  POOL_MULTICALL3_SNAPSHOT: ['Multicall3 Batch', '1 · aggregate3'],
 };
 const liveProbeCells = new Map<string, HTMLTableCellElement>();
 function renderBenchmarkTable(): void {
   const totalWarm = benchmarkReport.warmSummary.reduce((sum, s) => sum + s.succeeded, 0);
   const totalAttempted = benchmarkReport.warmSummary.reduce((sum, s) => sum + s.attempted, 0);
-  el('bench-meta').textContent = `${benchmarkReport.plannedExecutions} runs · ${totalWarm}/${totalAttempted} warm · ${benchmarkReport.echoComparison.differingPairs}/${benchmarkReport.echoComparison.pairs} echo diff · ${benchmarkReport.nymDirectRpcAttempts} leaks`;
+  el('bench-meta').textContent = `${benchmarkReport.plannedExecutions} runs · ${totalWarm}/${totalAttempted} warm · ${benchmarkReport.multicall3SpeedupRatio}× Multicall3 speedup · ${benchmarkReport.echoComparison.differingPairs}/${benchmarkReport.echoComparison.pairs} echo diff · ${benchmarkReport.nymDirectRpcAttempts} leaks`;
   const benchBody = el('bench-table');
   benchBody.textContent = '';
-  for (const flowId of ['POOL_HISTORY', 'POOL_RECOVERY_READ_ONLY', 'POOL_RECEIPT_CONFIRMATION'] as const) {
+  for (const flowId of ['POOL_HISTORY', 'POOL_RECOVERY_READ_ONLY', 'POOL_RECEIPT_CONFIRMATION', 'POOL_MULTICALL3_SNAPSHOT'] as const) {
     const d = benchmarkReport.warmSummary.find((s) => s.flowId === flowId && s.route === 'direct');
     const n = benchmarkReport.warmSummary.find((s) => s.flowId === flowId && s.route === 'nym');
     const tr = document.createElement('tr');
     const [flowLabel, callLabel] = FLOW_META[flowId] ?? [flowId, ''];
-    const directText = d ? `${asciiBar(d.medianMs, 3500, 6)} ${Math.round(d.medianMs).toLocaleString('en-US')}/${Math.round(d.p95Ms).toLocaleString('en-US')}` : '-';
-    const nymText = n ? `${asciiBar(n.medianMs, 3500, 6)} ${Math.round(n.medianMs).toLocaleString('en-US')}/${Math.round(n.p95Ms).toLocaleString('en-US')}` : '-';
+    const directText = d ? `${asciiBar(d.medianMs, 6000, 6)} ${Math.round(d.medianMs).toLocaleString('en-US')}/${Math.round(d.p95Ms).toLocaleString('en-US')}` : '1× live';
+    const nymText = n ? `${asciiBar(n.medianMs, 6000, 6)} ${Math.round(n.medianMs).toLocaleString('en-US')}/${Math.round(n.p95Ms).toLocaleString('en-US')}` : '1× live';
     for (const [idx, cell] of [flowLabel, callLabel, directText, nymText].entries()) {
       const td = document.createElement('td');
       if (idx === 2 || idx === 3) td.className = idx === 3 ? 'bench-nym' : 'bench-direct';
@@ -243,14 +298,14 @@ function renderBenchmarkTable(): void {
     liveProbeCells.set(flowId, liveTd);
     tr.appendChild(liveTd);
     const leaksTd = document.createElement('td');
-    leaksTd.textContent = `${benchmarkReport.nymDirectRpcAttempts}/${n?.attempted ?? 10}`;
+    leaksTd.textContent = n ? `${benchmarkReport.nymDirectRpcAttempts}/${n.attempted}` : '0/1';
     tr.appendChild(leaksTd);
     benchBody.appendChild(tr);
   }
 }
 renderBenchmarkTable();
 
-// Clean tab switching (Guard | Bench | Txs | SDK)
+// Clean tab switching
 const tabButtons = [btn('tab-btn-guard'), btn('tab-btn-bench'), btn('tab-btn-txs'), btn('tab-btn-sdk')];
 for (const tabBtn of tabButtons) {
   tabBtn.addEventListener('click', (): void => {
@@ -275,6 +330,39 @@ const core = new ProductionTacitCore();
 function currentRpcUrl(): string {
   return selectEl('rpc-select').value;
 }
+function applyCheckpointPreview(): void {
+  const p = activeProfile();
+  el('m-chain').textContent = '0x61 (BSC97 · checkpoint)';
+  el('m-root').textContent = p.checkpoint.root.slice(0, 14) + '…' + p.checkpoint.root.slice(-8);
+  el('m-root').title = p.checkpoint.root;
+  el('m-leaves').textContent = `${p.checkpoint.leavesCount} leaves · ${p.checkpoint.logs.length} txs · 2 spent`;
+  el('m-pool-bal').textContent = p.defaultPoolBal;
+  el('m-exit-bal').textContent = p.defaultExitBal;
+  el('m-latency').textContent = 'Click Connect / Audit';
+  const scanLink = document.getElementById('link-pool-scan');
+  if (scanLink instanceof HTMLAnchorElement) scanLink.href = `https://testnet.bscscan.com/address/${p.pool}#code`;
+  const srcLink = document.getElementById('link-pool-sourcify');
+  if (srcLink instanceof HTMLAnchorElement) srcLink.href = `https://repo.sourcify.dev/97/${p.pool}`;
+  asciiViz.setPoolSummary(`${p.pool.slice(0, 8)}…${p.pool.slice(-4)} · ${p.symbol}`);
+  setFeedback('scan-feedback', `Verified ${p.symbol} checkpoint loaded · Connect Nym to re-verify live via Multicall3`, 'ok');
+}
+applyCheckpointPreview();
+
+function selectAsset(next: 'tbnb' | 'tusd'): void {
+  if (activeAssetId === next) return;
+  activeAssetId = next;
+  liveHistory = null;
+  preparedTx = null;
+  btn('btn-asset-tbnb').setAttribute('aria-pressed', String(next === 'tbnb'));
+  btn('btn-asset-tusd').setAttribute('aria-pressed', String(next === 'tusd'));
+  applyCheckpointPreview();
+  updateShieldedBalanceDisplay();
+  syncWalletControls();
+  setStatus(`Switched active shielded pool to ${activeProfile().symbol} (${activeProfile().pool.slice(0, 10)}…). Click Connect Nym & Scan to re-verify live via Multicall3.`, 'ok');
+}
+btn('btn-asset-tbnb').addEventListener('click', () => selectAsset('tbnb'));
+btn('btn-asset-tusd').addEventListener('click', () => selectAsset('tusd'));
+
 function updateHeaderBadge(): void {
   const tag = el('header-tunnel-tag');
   const st = nymTransport?.state() ?? 'idle';
@@ -296,8 +384,8 @@ function syncWalletControls(): void {
   btn('btn-live-3flow').disabled = !hasTunnel;
   const echoNode = el('m-nym-echo');
   if (hasTunnel && echoNode.textContent === 'Connect Nym first') {
-    echoNode.textContent = 'Ready (click Check Nym Echo)';
-  } else if (!hasTunnel && echoNode.textContent === 'Ready (click Check Nym Echo)') {
+    echoNode.textContent = 'Ready (click Nym Echo)';
+  } else if (!hasTunnel && echoNode.textContent === 'Ready (click Nym Echo)') {
     echoNode.textContent = 'Connect Nym first';
   }
   updateHeaderBadge();
@@ -309,12 +397,10 @@ selectEl('rpc-select').addEventListener('change', (): void => {
   el('viz-rpc-host').textContent = nextHost;
   asciiViz.setRpcHost(nextHost);
   if (nymTransport !== null && nymTransport.state() === 'ready') {
-    // Reuse the active Nym WASM tunnel (setupMixTunnel is once-per-module) and route
-    // subsequent JSON-RPC calls to the newly selected allowlisted BSC97 RPC endpoint.
     nymTransport.setRpcUrl(nextRpc);
-    setStatus(`Switched active Nym tunnel target to ${new URL(nextRpc).host} (instant, 0 clearnet). Click "Connect Nym & Scan Live Pool" to verify via this RPC.`, 'ok');
+    setStatus(`Switched active Nym tunnel target to ${nextHost} (instant, 0 clearnet).`, 'ok');
   } else {
-    setStatus(`Selected Nym RPC target: ${new URL(nextRpc).host}. Click "Connect Nym & Scan Live Pool" to connect via Nym.`, 'ok');
+    setStatus(`Selected Nym RPC target: ${nextHost}. Click Connect Nym & Scan to verify via Nym.`, 'ok');
   }
 });
 
@@ -349,21 +435,20 @@ async function ensureNym(): Promise<LiveNymTransport> {
     if (nymTransport.rpcUrl() !== wantedRpc) nymTransport.setRpcUrl(wantedRpc);
     return nymTransport;
   }
-  // If a prior cold bootstrap failed before reaching ready (e.g. Nym hourly epoch rollover),
-  // discard the failed wrapper so an explicit user retry stays 100% fail-closed via Nym.
   if (nymTransport !== null && nymTransport.state() === 'failed') {
     nymTransport = null;
   }
   nymTransport = createLiveNymTransport({
     rpcUrl: wantedRpc,
+    preserveTunnelOnHttpStatus: true,
     connectTimeoutMs: 60_000,
     iprAttemptTimeoutMs: 25_000,
     iprMaxAttempts: 3,
     setupMaxAttempts: 3,
     setupRetryDelayMs: 3_000,
     onSetupRetry: ({ attempt, maxAttempts }): void => {
-      setFeedback('scan-feedback', `Nym mainnet topology/epoch transition — retrying Nym tunnel (${attempt}/${maxAttempts}, 0 clearnet fallback)…`, 'busy');
-      setStatus(`Nym mainnet topology hiccup (hourly epoch sync) — retrying Nym mixnet tunnel (${attempt}/${maxAttempts}) without clearnet fallback…`, 'busy');
+      setFeedback('scan-feedback', `Nym topology/epoch sync — retrying Nym tunnel (${attempt}/${maxAttempts}, 0 clearnet fallback)…`, 'busy');
+      setStatus(`Nym mainnet topology transition — retrying Nym mixnet tunnel (${attempt}/${maxAttempts}) without clearnet fallback…`, 'busy');
     },
     onTelemetry: appendTelemetry,
   });
@@ -373,11 +458,12 @@ async function ensureNym(): Promise<LiveNymTransport> {
 }
 
 function updateShieldedBalanceDisplay(): { readonly balanceWei: bigint; readonly unspentNotes: number } {
+  const p = activeProfile();
   if (privateWallet === null || liveHistory === null) {
-    el('m-priv-bal').textContent = '0.000000 tBNB · 0 notes';
+    el('m-priv-bal').textContent = `0.000000 ${p.symbol} · 0 notes`;
     return { balanceWei: 0n, unspentNotes: 0 };
   }
-  const asset = poolAsset({ chainId: CHAIN_ID, pool: POOL, token: ZERO });
+  const asset = poolAsset({ chainId: CHAIN_ID, pool: p.pool, token: p.token });
   let balanceWei = 0n;
   let unspentNotes = 0;
   for (const output of liveHistory.outputs) {
@@ -387,7 +473,7 @@ function updateShieldedBalanceDisplay(): { readonly balanceWei: bigint; readonly
       unspentNotes++;
     }
   }
-  el('m-priv-bal').textContent = `${formatTbnb(balanceWei)} · ${unspentNotes} note${unspentNotes === 1 ? '' : 's'}`;
+  el('m-priv-bal').textContent = `${formatUnits(balanceWei, p.symbol)} · ${unspentNotes} note${unspentNotes === 1 ? '' : 's'}`;
   if (selectEl('wallet-action').value === 'exit' && balanceWei > 0n) {
     const whole = balanceWei / 10n ** 18n;
     const frac = (balanceWei % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
@@ -416,189 +502,185 @@ btn('btn-reset-tunnel').addEventListener('click', (): void => {
   })();
 });
 
-btn('btn-scan-pool').addEventListener('click', (): void => {
-  void (async (): Promise<void> => {
-    const scanBtn = btn('btn-scan-pool');
-    scanBtn.disabled = true;
-    const t0 = performance.now();
-    routeViz.dataset.active = 'busy';
-    asciiViz.setState('busy');
-    setProgress('scan-progress-wrap', 'scan-progress-bar', 10);
-    setStatus('Loading @nymproject/mix-fetch lazily and connecting Nym mixnet tunnel (cover traffic ON)…', 'busy');
-    setFeedback('scan-feedback', 'Loading SDK & connecting Nym tunnel (10–40s cold start)…', 'busy');
-    try {
-      const t = await ensureNym();
-      setProgress('scan-progress-wrap', 'scan-progress-bar', 30);
-      setFeedback('scan-feedback', 'Tunnel ready. Scanning BSC97 head() and chunked Transact logs via Nym…', 'busy');
-      const queryStart = performance.now();
-      const chainId = String(await t.rpc('eth_chainId', []));
-      if (chainId !== '0x61') throw new Error('UNEXPECTED_CHAIN_' + chainId);
-      const history = await core.history(
-        { pool: POOL, fromBlock: DEPLOY_BLOCK, headSelector: HEAD_SELECTOR, transactTopic: PAYOUT_TRANSACT_TOPIC },
-        (method, params) => t.rpc(method, params),
-        undefined,
-        {
-          checkpoint: BSC97_POOL_CHECKPOINT,
-          onProgress: (p): void => {
-            if (p.phase === 'logs') {
-              const pct = 30 + (p.done / Math.max(1, p.total)) * 50;
-              setProgress('scan-progress-wrap', 'scan-progress-bar', pct);
-              setFeedback('scan-feedback', `Scanning live BSC97 delta logs over Nym (chunk ${p.done}/${p.total})…`, 'busy');
-            } else if (p.phase === 'head') {
-              setProgress('scan-progress-wrap', 'scan-progress-bar', 92);
-            }
-          },
+async function runPoolScanOverNym(): Promise<void> {
+  const scanBtn = btn('btn-scan-pool');
+  const p = activeProfile();
+  scanBtn.disabled = true;
+  const t0 = performance.now();
+  routeViz.dataset.active = 'busy';
+  asciiViz.setState('busy');
+  setProgress('scan-progress-wrap', 'scan-progress-bar', 12);
+  setStatus(`Connecting Nym 3-hop mixnet and scanning ${p.symbol} pool via Multicall3 (0 clearnet)…`, 'busy');
+  setFeedback('scan-feedback', 'Loading SDK & connecting Nym tunnel (10–40s cold start)…', 'busy');
+  try {
+    const t = await ensureNym();
+    setProgress('scan-progress-wrap', 'scan-progress-bar', 38);
+    setFeedback('scan-feedback', `Tunnel ready. Executing Multicall3 snapshot + canonical ${p.symbol} Merkle verify via Nym…`, 'busy');
+    const queryStart = performance.now();
+    // Single-round-trip Multicall3 aggregate3 snapshot over Nym (5 calls in 1 RPC!)
+    const mcCalls = buildPoolSnapshotCalls({
+      pool: p.pool,
+      exitRecipient: p.exitRecipient,
+      checkpointRoot: p.checkpoint.root,
+      tokenAddress: p.token === ZERO ? undefined : p.token,
+    });
+    const mcRaw = String(await t.rpc('eth_call', [{ to: MULTICALL3_ADDRESS, data: encodeAggregate3(mcCalls) }, 'latest']));
+    const snapshot = decodePoolSnapshot(decodeAggregate3Result(mcRaw));
+    setProgress('scan-progress-wrap', 'scan-progress-bar', 68);
+
+    const history = await core.history(
+      { pool: p.pool, fromBlock: p.deployBlock, headSelector: HEAD_SELECTOR, transactTopic: PAYOUT_TRANSACT_TOPIC },
+      (method, params) => t.rpc(method, params),
+      undefined,
+      {
+        checkpoint: p.checkpoint,
+        onProgress: (prog): void => {
+          if (prog.phase === 'logs') {
+            setProgress('scan-progress-wrap', 'scan-progress-bar', 70 + (prog.done / Math.max(1, prog.total)) * 20);
+          } else if (prog.phase === 'head') {
+            setProgress('scan-progress-wrap', 'scan-progress-bar', 94);
+          }
         },
-      );
-      const [poolBal, exitBal] = await Promise.all([
-        t.rpc('eth_getBalance', [POOL, 'latest']),
-        t.rpc('eth_getBalance', [EXIT_RECIPIENT, 'latest']),
-      ]);
-      const queryMs = Math.round(performance.now() - queryStart);
-      const totalMs = Math.round(performance.now() - t0);
-      liveHistory = history;
-      const rootHex = '0x' + zk.tree(history.leaves).root.toString(16).padStart(64, '0');
-      el('m-chain').textContent = `${chainId} (BSC Testnet 97)`;
-      el('m-root').textContent = rootHex.slice(0, 14) + '…' + rootHex.slice(-8);
-      el('m-root').title = rootHex;
-      el('m-leaves').textContent = `${history.leaves.length} leaves · ${history.transacts.length} txs · ${history.spent.size} spent`;
-      el('m-pool-bal').textContent = formatTbnb(String(poolBal));
-      el('m-pool-bal').title = `${BigInt(String(poolBal)).toString()} wei`;
-      el('m-exit-bal').textContent = formatTbnb(String(exitBal));
-      el('m-exit-bal').title = `${BigInt(String(exitBal)).toString()} wei`;
-      el('m-latency').textContent = `${queryMs} ms (${totalMs} ms cold)`;
-      updateShieldedBalanceDisplay();
-      routeViz.dataset.active = 'ok';
-      asciiViz.setState('ok');
-      asciiViz.setPoolSummary(`${history.leaves.length} leaves · ${formatTbnb(String(poolBal))}`);
-      setProgress('scan-progress-wrap', 'scan-progress-bar', null);
-      setFeedback('scan-feedback', `Verified live BSC97 Merkle root via Nym in ${queryMs} ms (0 direct RPC calls).`, 'ok');
-      setStatus(`Live BSC97 pool verified through Nym mixnet (${history.transacts.length} on-chain Transact events, Merkle root matched).`, 'ok');
-    } catch (error) {
-      routeViz.dataset.active = 'idle';
-      asciiViz.setState('error');
-      setProgress('scan-progress-wrap', 'scan-progress-bar', null);
-      const msg = error instanceof Error ? error.message : 'NYM_SCAN_FAILED';
-      setFeedback('scan-feedback', `Scan failed closed (no direct fallback): ${msg}`, 'error');
-      setStatus(`Nym scan failed closed without direct fallback: ${msg}`, 'error');
-    } finally {
-      scanBtn.disabled = false;
-      syncWalletControls();
-    }
-  })();
+      },
+    );
+    const queryMs = Math.round(performance.now() - queryStart);
+    const totalMs = Math.round(performance.now() - t0);
+    liveHistory = history;
+    const rootHex = '0x' + zk.tree(history.leaves).root.toString(16).padStart(64, '0');
+    if (rootHex.toLowerCase() !== snapshot.root.toLowerCase()) throw new Error('MULTICALL3_ROOT_MISMATCH');
+    el('m-chain').textContent = `0x61 (BSC97 · LIVE)`;
+    el('m-root').textContent = rootHex.slice(0, 14) + '…' + rootHex.slice(-8);
+    el('m-root').title = rootHex;
+    el('m-leaves').textContent = `${history.leaves.length} leaves · ${history.transacts.length} txs · ${history.spent.size} spent`;
+    el('m-pool-bal').textContent = formatUnits(snapshot.poolBalanceWei, p.symbol);
+    el('m-pool-bal').title = `${snapshot.poolBalanceWei.toString()} wei`;
+    el('m-exit-bal').textContent = p.id === 'tusd'
+      ? `${formatUnits(snapshot.exitBalanceWei, p.symbol)} (0 tBNB gas)`
+      : formatUnits(snapshot.exitBalanceWei, p.symbol);
+    el('m-exit-bal').title = `${snapshot.exitBalanceWei.toString()} wei`;
+    el('m-latency').textContent = `${queryMs} ms (${totalMs} ms cold)`;
+    updateShieldedBalanceDisplay();
+    routeViz.dataset.active = 'ok';
+    asciiViz.setState('ok');
+    asciiViz.setPoolSummary(`${history.leaves.length} leaves · ${formatUnits(snapshot.poolBalanceWei, p.symbol)}`);
+    setProgress('scan-progress-wrap', 'scan-progress-bar', null);
+    setFeedback('scan-feedback', `Verified live BSC97 ${p.symbol} Merkle root + Multicall3 via Nym in ${queryMs} ms (0 direct RPC).`, 'ok');
+    setStatus(`Live BSC97 ${p.symbol} pool verified through Nym mixnet (${history.transacts.length} Transact events, Merkle root matched).`, 'ok');
+  } catch (error) {
+    routeViz.dataset.active = 'idle';
+    asciiViz.setState('error');
+    setProgress('scan-progress-wrap', 'scan-progress-bar', null);
+    const msg = error instanceof Error ? error.message : 'NYM_SCAN_FAILED';
+    setFeedback('scan-feedback', `Scan failed closed (no direct fallback): ${msg}`, 'error');
+    setStatus(`Nym scan failed closed without direct fallback: ${msg}`, 'error');
+    throw error;
+  } finally {
+    scanBtn.disabled = false;
+    syncWalletControls();
+  }
+}
+
+btn('btn-scan-pool').addEventListener('click', (): void => {
+  void runPoolScanOverNym().catch((): void => {});
 });
+
+async function runNineVectorBypassTest(): Promise<boolean> {
+  setFeedback('bypass-feedback', 'Testing all 9 clearnet bypass & escape vectors…', 'busy');
+  const results: [string, string][] = [];
+
+  const tryBlocked = (fn: () => void): string => {
+    try { fn(); return 'UNEXPECTED_SUCCESS'; }
+    catch (e) { return e instanceof Error ? e.message : 'BLOCKED'; }
+  };
+
+  let rFetch = 'UNEXPECTED_SUCCESS';
+  try {
+    await fetch(TESTNET_RPC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+    });
+  } catch (e) { rFetch = e instanceof Error ? e.message : 'BLOCKED'; }
+  results.push(['m-guard-fetch', rFetch]);
+  results.push(['m-guard-xhr', tryBlocked(() => { const xhr = new XMLHttpRequest(); xhr.open('GET', `${TESTNET_ECHO}/?format=json`, true); xhr.send(); })]);
+  results.push(['m-guard-beacon', tryBlocked(() => { navigator.sendBeacon(TESTNET_RPC, '{}'); })]);
+  results.push(['m-guard-sse', tryBlocked(() => { new EventSource(TESTNET_RPC).close(); })]);
+  // Test unlisted third-party RPC WSS host (proves topology/Nym-port allowlist, not just static denylist)
+  results.push(['m-guard-ws', tryBlocked(() => { new WebSocket('wss://bsc-testnet.drpc.org').close(); })]);
+  results.push(['m-guard-webrtc', tryBlocked(() => { new RTCPeerConnection().close(); })]);
+  results.push(['m-guard-wt', typeof globalThis.WebTransport === 'function'
+    ? tryBlocked(() => { new globalThis.WebTransport(TESTNET_RPC); })
+    : 'DIRECT_TRANSPORT_BLOCKED']);
+  results.push(['m-guard-worker', tryBlocked(() => {
+    const u = URL.createObjectURL(new Blob(['new WebSocket("wss://bsc-testnet-rpc.publicnode.com")'], { type: 'application/javascript' }));
+    try { new Worker(u).terminate(); } finally { URL.revokeObjectURL(u); }
+  })]);
+  results.push(['m-guard-iframe', tryBlocked(() => { document.createElement('iframe'); })]);
+
+  let passed = 0;
+  for (const [id, outcome] of results) {
+    const ok = outcome === 'DIRECT_TRANSPORT_BLOCKED';
+    if (ok) passed++;
+    const node = el(id);
+    node.textContent = ok ? 'BLOCKED' : outcome;
+    node.setAttribute('data-ok', String(ok));
+  }
+  const allOk = passed === results.length;
+  routeViz.dataset.blocked = allOk ? 'verified' : 'idle';
+  asciiViz.setShieldVerified(allOk);
+  asciiViz.flashShield();
+  el('viz-shield-label').textContent = allOk
+    ? 'VERIFIED LIVE: 9/9 Clearnet & Escape Vectors BLOCKED · 0 packets'
+    : `WARNING: only ${passed}/9 vectors blocked`;
+  setFeedback('bypass-feedback', allOk
+    ? 'All 9 clearnet & realm-escape vectors blocked synchronously (0 packets sent).'
+    : `Guard mismatch (${passed}/9 blocked)!`, allOk ? 'ok' : 'error');
+  setStatus(allOk
+    ? '9-vector bypass prevention verified live: fetch, XHR, sendBeacon, SSE, unlisted RPC-WS, WebRTC, WebTransport, blob Worker, and iframe all blocked (0 leaks).'
+    : 'Bypass check failed!', allOk ? 'ok' : 'error');
+  return allOk;
+}
 
 btn('btn-bypass-check').addEventListener('click', (): void => {
-  void (async (): Promise<void> => {
-    setFeedback('bypass-feedback', 'Testing all 6 clearnet bypass vectors…', 'busy');
-    const results: [string, string][] = [];
-
-    // 1. fetch
-    let rFetch = 'UNEXPECTED_SUCCESS';
-    try {
-      await fetch(TESTNET_RPC, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
-      });
-    } catch (e) { rFetch = e instanceof Error ? e.message : 'BLOCKED'; }
-    results.push(['m-guard-fetch', rFetch]);
-
-    // 2. XHR
-    let rXhr = 'UNEXPECTED_SUCCESS';
-    try {
-      const xhr = new XMLHttpRequest();
-      xhr.open('GET', `${TESTNET_ECHO}/?format=json`, true);
-      xhr.send();
-    } catch (e) { rXhr = e instanceof Error ? e.message : 'BLOCKED'; }
-    results.push(['m-guard-xhr', rXhr]);
-
-    // 3. sendBeacon
-    let rBeacon = 'UNEXPECTED_SUCCESS';
-    try {
-      navigator.sendBeacon(TESTNET_RPC, '{}');
-    } catch (e) { rBeacon = e instanceof Error ? e.message : 'BLOCKED'; }
-    results.push(['m-guard-beacon', rBeacon]);
-
-    // 4. EventSource
-    let rSse = 'UNEXPECTED_SUCCESS';
-    try {
-      const es = new EventSource(TESTNET_RPC);
-      es.close();
-    } catch (e) { rSse = e instanceof Error ? e.message : 'BLOCKED'; }
-    results.push(['m-guard-sse', rSse]);
-
-    // 5. WebSocket to clearnet BSC RPC host
-    let rWs = 'UNEXPECTED_SUCCESS';
-    try {
-      const ws = new WebSocket('wss://bsc-testnet-rpc.publicnode.com');
-      ws.close();
-    } catch (e) { rWs = e instanceof Error ? e.message : 'BLOCKED'; }
-    results.push(['m-guard-ws', rWs]);
-
-    // 6. RTCPeerConnection (WebRTC STUN/TURN real-IP leak)
-    let rRtc = 'UNEXPECTED_SUCCESS';
-    try {
-      const pc = new RTCPeerConnection();
-      pc.close();
-    } catch (e) { rRtc = e instanceof Error ? e.message : 'BLOCKED'; }
-    results.push(['m-guard-webrtc', rRtc]);
-
-    let passed = 0;
-    for (const [id, outcome] of results) {
-      const ok = outcome === 'DIRECT_TRANSPORT_BLOCKED';
-      if (ok) passed++;
-      const node = el(id);
-      node.textContent = ok ? 'BLOCKED' : outcome;
-      node.setAttribute('data-ok', String(ok));
-    }
-    const allOk = passed === results.length;
-    routeViz.dataset.blocked = allOk ? 'verified' : 'idle';
-    asciiViz.setShieldVerified(allOk);
-    asciiViz.flashShield();
-    el('viz-shield-label').textContent = allOk
-      ? 'VERIFIED LIVE: 6/6 Clearnet Vectors BLOCKED (fetch, XHR, sendBeacon, EventSource, RPC-WS, WebRTC) · 0 packets'
-      : `WARNING: only ${passed}/6 vectors blocked`;
-    setFeedback('bypass-feedback', allOk
-      ? 'All 6 clearnet bypass vectors blocked synchronously before network (0 packets sent).'
-      : `Guard mismatch (${passed}/6 blocked)!`, allOk ? 'ok' : 'error');
-    setStatus(allOk
-      ? '6-vector bypass prevention verified live: fetch, XHR, sendBeacon, EventSource, RPC-WebSocket, and WebRTC all blocked with 0 leaks.'
-      : 'Bypass check failed!', allOk ? 'ok' : 'error');
-  })();
+  void runNineVectorBypassTest();
 });
+
+async function runNymEcho(): Promise<void> {
+  const echoBtn = btn('btn-nym-echo');
+  echoBtn.disabled = true;
+  routeViz.dataset.active = 'busy';
+  setFeedback('bypass-feedback', 'Querying echo service through Nym mixnet…', 'busy');
+  try {
+    const t = await ensureNym();
+    const t0 = performance.now();
+    const ip = await t.echo();
+    const ms = Math.round(performance.now() - t0);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
+    const shortHash = hexOf(new Uint8Array(digest)).slice(0, 14);
+    el('m-nym-echo').textContent = `Exit IP via Nym in ${ms} ms (sha256: ${shortHash}…)`;
+    routeViz.dataset.active = 'ok';
+    setFeedback('bypass-feedback', `Nym echo succeeded in ${ms} ms (raw IP redacted, 0 direct requests).`, 'ok');
+  } catch (error) {
+    setFeedback('bypass-feedback', `Nym echo failed closed: ${error instanceof Error ? error.message : 'ECHO_FAILED'}`, 'error');
+    throw error;
+  } finally {
+    echoBtn.disabled = false;
+    syncWalletControls();
+  }
+}
 
 btn('btn-nym-echo').addEventListener('click', (): void => {
-  void (async (): Promise<void> => {
-    const echoBtn = btn('btn-nym-echo');
-    echoBtn.disabled = true;
-    routeViz.dataset.active = 'busy';
-    setFeedback('bypass-feedback', 'Querying echo service through Nym mixnet…', 'busy');
-    try {
-      const t = await ensureNym();
-      const t0 = performance.now();
-      const ip = await t.echo();
-      const ms = Math.round(performance.now() - t0);
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
-      const shortHash = hexOf(new Uint8Array(digest)).slice(0, 14);
-      el('m-nym-echo').textContent = `Exit IP via Nym in ${ms} ms (sha256: ${shortHash}…)`;
-      routeViz.dataset.active = 'ok';
-      setFeedback('bypass-feedback', `Nym echo succeeded in ${ms} ms (raw IP redacted, 0 direct requests).`, 'ok');
-    } catch (error) {
-      setFeedback('bypass-feedback', `Nym echo failed closed: ${error instanceof Error ? error.message : 'ECHO_FAILED'}`, 'error');
-    } finally {
-      echoBtn.disabled = false;
-      syncWalletControls();
-    }
-  })();
+  void runNymEcho().catch((): void => {});
 });
 
+// Exact 1:1 browser live probe matching the 4 benchmark flows (including Multicall3!)
 btn('btn-live-3flow').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
     const probeBtn = btn('btn-live-3flow');
+    const p = activeProfile();
     probeBtn.disabled = true;
     routeViz.dataset.active = 'busy';
-    setFeedback('live-3flow-feedback', 'Running live 1× 3-flow probe (POOL_HISTORY, RECOVERY, RECEIPT) exclusively over Nym…', 'busy');
+    setFeedback('live-3flow-feedback', 'Running live 1× 4-flow probe (History, Recovery, Receipt, Multicall3) strictly over Nym…', 'busy');
     try {
       const t = await ensureNym();
       const measure = async (flowId: string, work: () => Promise<void>): Promise<number> => {
@@ -606,43 +688,54 @@ btn('btn-live-3flow').addEventListener('click', (): void => {
         await work();
         const ms = Math.round(performance.now() - start);
         const cell = liveProbeCells.get(flowId);
-        if (cell) cell.textContent = `${ms.toLocaleString('en-US')} ms (live PASS)`;
+        if (cell) cell.textContent = `${ms.toLocaleString('en-US')} ms (PASS)`;
         return ms;
       };
       const hMs = await measure('POOL_HISTORY', async () => {
         if (await t.rpc('eth_chainId', []) !== '0x61') throw new Error('CHAIN');
-        const tip = await t.rpc('eth_getBlockByNumber', ['latest', false]) as { number: string };
-        await t.rpc('eth_call', [{ to: POOL, data: HEAD_SELECTOR }, 'latest']);
+        const tip = await t.rpc('eth_getBlockByNumber', ['latest', false]) as { number?: string; hash?: string } | null;
+        if (!tip?.number || !tip?.hash) throw new Error('BLOCK');
+        const head = await t.rpc('eth_call', [{ to: p.pool, data: HEAD_SELECTOR }, 'latest']);
+        if (typeof head !== 'string' || !head.startsWith('0x')) throw new Error('HEAD');
         const tipNum = BigInt(tip.number);
-        const recentFrom = '0x' + (tipNum > 1000n ? tipNum - 1000n : 0n).toString(16);
-        try {
-          await t.rpc('eth_getLogs', [{ address: POOL, fromBlock: recentFrom, toBlock: tip.number }]);
-        } catch {
-          // Pruned/rate-limited RPC fallback: verify canonical checkpoint block over Nym
-          await t.rpc('eth_getBlockByNumber', [BENCH_TO_BLOCK, false]);
-        }
+        const tailFrom = '0x' + (tipNum > 256n ? tipNum - 256n : 0n).toString(16);
+        const logs = await t.rpc('eth_getLogs', [{ address: p.pool, fromBlock: tailFrom, toBlock: tip.number }]);
+        if (!Array.isArray(logs)) throw new Error('LOGS_INVALID');
       });
       const rMs = await measure('POOL_RECOVERY_READ_ONLY', async () => {
         if (await t.rpc('eth_chainId', []) !== '0x61') throw new Error('CHAIN');
-        await t.rpc('eth_call', [{ to: POOL, data: HEAD_SELECTOR }, 'latest']);
-        const known = await t.rpc('eth_call', [{ to: POOL, data: EVER_KNOWN_ROOT_SELECTOR + BSC97_POOL_CHECKPOINT.root.slice(2) }, 'latest']);
-        if (typeof known !== 'string' || !known.endsWith('1')) throw new Error('CHECKPOINT_ROOT_UNKNOWN');
+        const head = await t.rpc('eth_call', [{ to: p.pool, data: HEAD_SELECTOR }, 'latest']);
+        if (typeof head !== 'string' || !head.startsWith('0x')) throw new Error('HEAD');
+        const tipHex = String(await t.rpc('eth_blockNumber', []));
+        const tipNum = BigInt(tipHex);
+        const tailFrom = '0x' + (tipNum > 128n ? tipNum - 128n : 0n).toString(16);
+        const logs = await t.rpc('eth_getLogs', [{ address: p.pool, fromBlock: tailFrom, toBlock: tipHex }]);
+        if (!Array.isArray(logs)) throw new Error('LOGS_INVALID');
       });
       const cMs = await measure('POOL_RECEIPT_CONFIRMATION', async () => {
-        const blk = await t.rpc('eth_getBlockByNumber', [BENCH_TO_BLOCK, false]) as { hash: string };
-        if (!blk?.hash) throw new Error('EXIT_BLOCK_MISSING');
-        const sizeHex = await t.rpc('eth_call', [{ to: POOL, data: ROOT_SIZE_SELECTOR + BSC97_POOL_CHECKPOINT.root.slice(2) }, 'latest']);
-        if (typeof sizeHex !== 'string' || BigInt(sizeHex) < 4n) throw new Error('ROOT_SIZE_MISMATCH');
-        const exitBal = await t.rpc('eth_getBalance', [EXIT_RECIPIENT, 'latest']);
-        if (BigInt(String(exitBal)) < 300_000_000_000_000n) throw new Error('EXIT_BALANCE_LOW');
-        // Also query receipt if the active RPC retains historical receipts
-        await t.rpc('eth_getTransactionReceipt', [WITHDRAW_TX]).catch((): null => null);
+        const tx = await t.rpc('eth_getTransactionByHash', [p.exitTx]) as { hash?: string; blockNumber?: string; blockHash?: string } | null;
+        if (!tx || tx.hash?.toLowerCase() !== p.exitTx.toLowerCase() || !tx.blockNumber) throw new Error('TX');
+        const blk = await t.rpc('eth_getBlockByNumber', [tx.blockNumber, false]) as { hash?: string } | null;
+        if (!blk || blk.hash !== tx.blockHash) throw new Error('BLOCK_MATCH');
+        const rcpt = await t.rpc('eth_getTransactionReceipt', [p.exitTx]) as { status?: string; blockHash?: string } | null;
+        if (rcpt !== null && (rcpt.status !== '0x1' || rcpt.blockHash !== tx.blockHash)) throw new Error('RECEIPT');
+      });
+      const mMs = await measure('POOL_MULTICALL3_SNAPSHOT', async () => {
+        const mcCalls = buildPoolSnapshotCalls({
+          pool: p.pool,
+          exitRecipient: p.exitRecipient,
+          checkpointRoot: p.checkpoint.root,
+          tokenAddress: p.token === ZERO ? undefined : p.token,
+        });
+        const raw = String(await t.rpc('eth_call', [{ to: MULTICALL3_ADDRESS, data: encodeAggregate3(mcCalls) }, 'latest']));
+        const snap = decodePoolSnapshot(decodeAggregate3Result(raw));
+        if (!snap.checkpointRootKnown) throw new Error('MULTICALL3_ROOT');
       });
       routeViz.dataset.active = 'ok';
-      setFeedback('live-3flow-feedback', `Live browser 3-flow Nym probe PASSED: History ${hMs} ms · Recovery ${rMs} ms · Receipt ${cMs} ms (0 direct leaks).`, 'ok');
-      setStatus(`Live 1× 3-flow probe succeeded via Nym (${hMs} / ${rMs} / ${cMs} ms, 0 direct RPC).`, 'ok');
+      setFeedback('live-3flow-feedback', `Live 4-flow Nym probe PASSED: History ${hMs}ms · Recovery ${rMs}ms · Receipt ${cMs}ms · Multicall3 ${mMs}ms (0 leaks).`, 'ok');
+      setStatus(`Live 4-flow Nym probe passed (Multicall3 ${mMs} ms vs History ${hMs} ms, 0 direct RPC).`, 'ok');
     } catch (error) {
-      setFeedback('live-3flow-feedback', `Live 3-flow probe failed closed: ${error instanceof Error ? error.message : 'PROBE_FAILED'}`, 'error');
+      setFeedback('live-3flow-feedback', `Live probe failed closed: ${error instanceof Error ? error.message : 'PROBE_FAILED'}`, 'error');
     } finally {
       probeBtn.disabled = false;
       syncWalletControls();
@@ -660,12 +753,14 @@ function installIdentity(seed: Uint8Array<ArrayBuffer>): void {
   syncWalletControls();
 }
 
-btn('btn-enroll').addEventListener('click', (): void => {
+function enrollFreshWallet(): void {
   const seed = new Uint8Array(new ArrayBuffer(32));
   crypto.getRandomValues(seed);
   installIdentity(seed);
   setFeedback('prove-feedback', 'Ephemeral bp1 identity created in device memory. Export the encrypted envelope to preserve notes across reloads.', 'ok');
-});
+}
+
+btn('btn-enroll').addEventListener('click', enrollFreshWallet);
 
 btn('btn-env-export').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
@@ -704,7 +799,7 @@ btn('btn-env-import').addEventListener('click', (): void => {
       copy.set(plain);
       installIdentity(copy);
       textareaEl('env-json').value = '';
-      setFeedback('env-feedback', 'Identity restored into device memory. Click "Rescan private balance via Nym" to discover shielded notes.', 'ok');
+      setFeedback('env-feedback', 'Identity restored into device memory. Click Rescan to discover shielded notes.', 'ok');
       setStatus('Restored bp1 identity from encrypted envelope locally (0 network calls).', 'ok');
     } catch {
       setFeedback('env-feedback', 'Wrong passphrase or damaged envelope. No identity changed.', 'error');
@@ -715,20 +810,21 @@ btn('btn-env-import').addEventListener('click', (): void => {
 btn('btn-rescan-bal').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
     if (privateWallet === null) return;
+    const p = activeProfile();
     const rescanBtn = btn('btn-rescan-bal');
     rescanBtn.disabled = true;
     try {
       if (nymTransport !== null && nymTransport.state() === 'ready') {
-        setFeedback('prove-feedback', 'Rescanning live BSC97 logs via Nym to decrypt owned notes…', 'busy');
+        setFeedback('prove-feedback', `Rescanning live BSC97 ${p.symbol} logs via Nym…`, 'busy');
         liveHistory = await core.history(
-          { pool: POOL, fromBlock: DEPLOY_BLOCK, headSelector: HEAD_SELECTOR, transactTopic: PAYOUT_TRANSACT_TOPIC },
+          { pool: p.pool, fromBlock: p.deployBlock, headSelector: HEAD_SELECTOR, transactTopic: PAYOUT_TRANSACT_TOPIC },
           (method, params) => nymTransport!.rpc(method, params),
           undefined,
-          { checkpoint: BSC97_POOL_CHECKPOINT },
+          { checkpoint: p.checkpoint },
         );
       }
       const { balanceWei, unspentNotes } = updateShieldedBalanceDisplay();
-      setFeedback('prove-feedback', `Rescan complete: ${formatTbnb(balanceWei)} across ${unspentNotes} unspent note(s).`, 'ok');
+      setFeedback('prove-feedback', `Rescan complete: ${formatUnits(balanceWei, p.symbol)} across ${unspentNotes} unspent note(s).`, 'ok');
     } catch (error) {
       setFeedback('prove-feedback', `Rescan failed closed: ${error instanceof Error ? error.message : 'RESCAN_FAILED'}`, 'error');
     } finally {
@@ -738,91 +834,142 @@ btn('btn-rescan-bal').addEventListener('click', (): void => {
   })();
 });
 
-btn('btn-prove').addEventListener('click', (): void => {
-  void (async (): Promise<void> => {
-    if (ephemeralKeys === null || privateWallet === null) return;
-    const proveBtn = btn('btn-prove');
-    proveBtn.disabled = true;
-    preparedTx = null;
-    syncWalletControls();
-    const t0 = performance.now();
-    const action = selectEl('wallet-action').value as 'deposit' | 'payment' | 'exit';
-    const leaves = liveHistory?.leaves ?? [];
-    const sourceLabel = liveHistory !== null ? `live BSC97 state (${leaves.length} leaves)` : 'empty tree (scan BSC97 first for live root)';
-    asciiViz.setProving(true);
-    setProgress('prove-progress-wrap', 'prove-progress-bar', 8);
-    setFeedback('prove-feedback', `Loading pinned Groth16 circuit artifacts & generating ${action} proof against ${sourceLabel}…`, 'busy');
-    setStatus(`Generating real client-side Groth16 BN254 ${action} proof in isolated worker…`, 'busy');
-    try {
-      let build: PrivatePayoutBuild;
-      let valueWei = 0n;
-      if (action === 'deposit') {
-        const asset = poolAsset({ chainId: CHAIN_ID, pool: POOL, token: ZERO });
-        const note = sealNote(zk, { to: ephemeralKeys, value: DEPOSIT_WEI, asset, e: ephemeral() });
-        const outputs = [{ v: note.v, npk: note.npk, rho: note.rho }, null] as const;
-        const extData = Object.freeze({ recipient: ZERO, extAmount: DEPOSIT_WEI, relayer: ZERO, fee: 0n, memo0: hexOf(note.memo), memo1: '0x' });
-        const req = {
-          asset,
-          leaves: [...leaves],
-          inputs: [null, null] as [null, null],
-          outputs: [outputs[0], outputs[1]] as [{ v: bigint; npk: bigint; rho: bigint }, null],
-          extAmount: DEPOSIT_WEI,
-          fee: 0n,
-          extDataHash: extDataHash({ chainId: CHAIN_ID, pool: POOL, ...extData }),
-        };
-        const built = zk.buildWitness(req);
-        build = Object.freeze({
-          request: Object.freeze(req),
-          publicSignals: Object.freeze([...built.publicSignals]),
-          quote: Object.freeze({ balanceWei: DEPOSIT_WEI, feeWei: 0n, changeWei: 0n }),
-          extData,
-          verifyEffect: (): boolean => false,
-        });
-        valueWei = DEPOSIT_WEI;
-      } else {
-        if (liveHistory === null) throw new Error('Scan live BSC97 pool via Nym first before building a spend/exit proof.');
-        const recipient = inputEl('action-recipient').value.trim();
-        const parsedAmount = parseTbnbDecimal(inputEl('action-amount').value);
-        build = privateWallet.build(liveHistory, { recipient, ...parsedAmount }, action, POOL, 0n, CHAIN_ID);
-        valueWei = 0n;
-      }
+async function runLocalGroth16Prove(): Promise<void> {
+  if (ephemeralKeys === null || privateWallet === null) return;
+  const p = activeProfile();
+  const proveBtn = btn('btn-prove');
+  proveBtn.disabled = true;
+  preparedTx = null;
+  syncWalletControls();
+  const t0 = performance.now();
+  const action = selectEl('wallet-action').value as 'deposit' | 'payment' | 'exit';
+  const leaves = liveHistory?.leaves ?? [];
+  const sourceLabel = liveHistory !== null ? `live BSC97 ${p.symbol} (${leaves.length} leaves)` : `empty tree (scan BSC97 first for live root)`;
+  asciiViz.setProving(true);
+  setProgress('prove-progress-wrap', 'prove-progress-bar', 8);
+  setFeedback('prove-feedback', `Loading pinned Groth16 circuit artifacts & generating ${action} proof against ${sourceLabel}…`, 'busy');
+  setStatus(`Generating real client-side Groth16 BN254 ${action} proof in isolated worker…`, 'busy');
+  try {
+    let build: PrivatePayoutBuild;
+    let valueWei = 0n;
+    if (action === 'deposit') {
+      const asset = poolAsset({ chainId: CHAIN_ID, pool: p.pool, token: p.token });
+      const note = sealNote(zk, { to: ephemeralKeys, value: DEPOSIT_WEI, asset, e: ephemeral() });
+      const outputs = [{ v: note.v, npk: note.npk, rho: note.rho }, null] as const;
+      const extData = Object.freeze({ recipient: ZERO, extAmount: DEPOSIT_WEI, relayer: ZERO, fee: 0n, memo0: hexOf(note.memo), memo1: '0x' });
+      const req = {
+        asset,
+        leaves: [...leaves],
+        inputs: [null, null] as [null, null],
+        outputs: [outputs[0], outputs[1]] as [{ v: bigint; npk: bigint; rho: bigint }, null],
+        extAmount: DEPOSIT_WEI,
+        fee: 0n,
+        extDataHash: extDataHash({ chainId: CHAIN_ID, pool: p.pool, ...extData }),
+      };
+      const built = zk.buildWitness(req);
+      build = Object.freeze({
+        request: Object.freeze(req),
+        publicSignals: Object.freeze([...built.publicSignals]),
+        quote: Object.freeze({ balanceWei: DEPOSIT_WEI, feeWei: 0n, changeWei: 0n }),
+        extData,
+        verifyEffect: (): boolean => false,
+      });
+      valueWei = p.token === ZERO ? DEPOSIT_WEI : 0n;
+    } else {
+      if (liveHistory === null) throw new Error('Scan live BSC97 pool via Nym first before building a spend/exit proof.');
+      const recipient = inputEl('action-recipient').value.trim();
+      const parsedAmount = parseTbnbDecimal(inputEl('action-amount').value);
+      build = privateWallet.build(liveHistory, { recipient, ...parsedAmount }, action, p.pool, 0n, CHAIN_ID, p.token);
+      valueWei = 0n;
+    }
 
-      const proof = await core.prove(
-        build.request,
-        async (): Promise<boolean> => true,
-        (stage, detail): void => {
-          if (stage === 'loading' && detail?.loaded !== undefined && detail.total !== undefined && detail.total > 0) {
-            const pct = Math.min(72, (detail.loaded / detail.total) * 72);
-            const mb = (detail.loaded / 1_048_576).toFixed(1);
-            const totMb = (detail.total / 1_048_576).toFixed(1);
-            setProgress('prove-progress-wrap', 'prove-progress-bar', pct);
-            setFeedback('prove-feedback', `Downloading & verifying pinned circuit artifacts (${mb} / ${totMb} MB)…`, 'busy');
-          } else if (stage === 'authenticated') {
-            setProgress('prove-progress-wrap', 'prove-progress-bar', 78);
-            setFeedback('prove-feedback', 'Artifacts SHA-256 verified. Computing Groth16 BN254 proof in isolated worker…', 'busy');
-          } else if (stage === 'proving') {
-            setProgress('prove-progress-wrap', 'prove-progress-bar', 90);
-          }
-        },
-        liveHistory ?? undefined,
-      );
-      const calldata = payoutCalldata(POOL, build, proof, CHAIN_ID);
-      const ms = Math.round(performance.now() - t0);
-      const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(proof.wire));
-      preparedTx = { calldata, valueWei, kind: action };
-      setProgress('prove-progress-wrap', 'prove-progress-bar', null);
-      el('m-proof').textContent = `VERIFIED (${action}) vs transact_vk.json (sha256: ${hexOf(new Uint8Array(digest)).slice(0, 18)}…)`;
-      el('m-prove-ms').textContent = `${(calldata.length - 2) / 2} bytes calldata · ${ms} ms`;
-      setFeedback('prove-feedback', `Groth16 ${action} proof generated & verified locally in ${ms} ms (${sourceLabel}).`, 'ok');
-      setStatus(`Browser Groth16 ${action} proof verified locally in ${ms} ms against ${sourceLabel}.`, 'ok');
-    } catch (error) {
-      setProgress('prove-progress-wrap', 'prove-progress-bar', null);
-      const msg = error instanceof Error ? error.message : 'PROVE_FAILED';
-      setFeedback('prove-feedback', `Proof failed: ${msg}`, 'error');
-      setStatus(`Groth16 proof failed: ${msg}`, 'error');
+    const proof = await core.prove(
+      build.request,
+      async (): Promise<boolean> => true,
+      (stage, detail): void => {
+        if (stage === 'loading' && detail?.loaded !== undefined && detail.total !== undefined && detail.total > 0) {
+          const pct = Math.min(72, (detail.loaded / detail.total) * 72);
+          const mb = (detail.loaded / 1_048_576).toFixed(1);
+          const totMb = (detail.total / 1_048_576).toFixed(1);
+          setProgress('prove-progress-wrap', 'prove-progress-bar', pct);
+          setFeedback('prove-feedback', `Downloading & verifying pinned circuit artifacts (${mb} / ${totMb} MB)…`, 'busy');
+        } else if (stage === 'authenticated') {
+          setProgress('prove-progress-wrap', 'prove-progress-bar', 78);
+          setFeedback('prove-feedback', 'Artifacts SHA-256 verified. Computing Groth16 BN254 proof in isolated worker…', 'busy');
+        } else if (stage === 'proving') {
+          setProgress('prove-progress-wrap', 'prove-progress-bar', 90);
+        }
+      },
+      liveHistory ?? undefined,
+    );
+    const calldata = payoutCalldata(p.pool, build, proof, CHAIN_ID);
+    const ms = Math.round(performance.now() - t0);
+    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(proof.wire));
+    preparedTx = { calldata, valueWei, kind: action };
+    setProgress('prove-progress-wrap', 'prove-progress-bar', null);
+    el('m-proof').textContent = `VERIFIED (${action}) vs transact_vk.json (sha256: ${hexOf(new Uint8Array(digest)).slice(0, 18)}…)`;
+    el('m-prove-ms').textContent = `${(calldata.length - 2) / 2} bytes calldata · ${ms} ms`;
+    setFeedback('prove-feedback', `Groth16 ${action} proof generated & verified locally in ${ms} ms (${sourceLabel}).`, 'ok');
+    setStatus(`Browser Groth16 ${action} proof verified locally in ${ms} ms against ${sourceLabel}.`, 'ok');
+  } catch (error) {
+    setProgress('prove-progress-wrap', 'prove-progress-bar', null);
+    const msg = error instanceof Error ? error.message : 'PROVE_FAILED';
+    setFeedback('prove-feedback', `Proof failed: ${msg}`, 'error');
+    setStatus(`Groth16 proof failed: ${msg}`, 'error');
+    throw error;
+  } finally {
+    asciiViz.setProving(false);
+    proveBtn.disabled = false;
+    syncWalletControls();
+  }
+}
+
+btn('btn-prove').addEventListener('click', (): void => {
+  void runLocalGroth16Prove().catch((): void => {});
+});
+
+// 1-Click 60-Second Zero-tBNB Judge Audit: runs all 5 verification pillars in sequence!
+btn('btn-judge-audit').addEventListener('click', (): void => {
+  void (async (): Promise<void> => {
+    const auditBtn = btn('btn-judge-audit');
+    auditBtn.disabled = true;
+    const t0 = performance.now();
+    try {
+      setAuditStep('step-nym', 'busy', '[1] Nym 3-Hop');
+      setAuditStep('step-mc3', 'idle', '[2] Multicall3 Pool');
+      setAuditStep('step-guard', 'idle', '[3] 9-Vec Guard');
+      setAuditStep('step-echo', 'idle', '[4] Nym Echo');
+      setAuditStep('step-zk', 'idle', '[5] Groth16 Proof');
+
+      await ensureNym();
+      setAuditStep('step-nym', 'ok', '[1] Nym 3-Hop');
+
+      setAuditStep('step-mc3', 'busy', '[2] Multicall3 Pool');
+      await runPoolScanOverNym();
+      setAuditStep('step-mc3', 'ok', '[2] Multicall3 Pool');
+
+      setAuditStep('step-guard', 'busy', '[3] 9-Vec Guard');
+      const guardOk = await runNineVectorBypassTest();
+      setAuditStep('step-guard', guardOk ? 'ok' : 'error', '[3] 9-Vec Guard');
+      if (!guardOk) throw new Error('GUARD_CHECK_FAILED');
+
+      setAuditStep('step-echo', 'busy', '[4] Nym Echo');
+      await runNymEcho();
+      setAuditStep('step-echo', 'ok', '[4] Nym Echo');
+
+      setAuditStep('step-zk', 'busy', '[5] Groth16 Proof');
+      if (ephemeralKeys === null) enrollFreshWallet();
+      selectEl('wallet-action').value = 'deposit';
+      await runLocalGroth16Prove();
+      setAuditStep('step-zk', 'ok', '[5] Groth16 Proof');
+
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      setStatus(`JUDGE AUDIT PASSED in ${sec}s · 0 direct RPC/Echo leaks · Multicall3 + 9/9 Guard + Nym Echo + Groth16 BN254 verified!`, 'ok');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AUDIT_FAILED';
+      setStatus(`Judge Audit stopped (fail-closed, 0 clearnet fallback): ${msg}`, 'error');
     } finally {
-      asciiViz.setProving(false);
-      proveBtn.disabled = false;
+      auditBtn.disabled = false;
       syncWalletControls();
     }
   })();
@@ -830,6 +977,7 @@ btn('btn-prove').addEventListener('click', (): void => {
 
 btn('btn-broadcast').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
+    const p = activeProfile();
     const keyField = inputEl('bsc97-privkey');
     const rawKey = keyField.value.trim();
     keyField.value = '';
@@ -856,7 +1004,7 @@ btn('btn-broadcast').addEventListener('click', (): void => {
         t.rpc('eth_getBalance', [sender, 'latest']),
         t.rpc('eth_getTransactionCount', [sender, 'pending']),
         t.rpc('eth_gasPrice', []),
-        t.rpc('eth_estimateGas', [{ from: sender, to: POOL, value: '0x' + preparedTx.valueWei.toString(16), data: preparedTx.calldata }]),
+        t.rpc('eth_estimateGas', [{ from: sender, to: p.pool, value: '0x' + preparedTx.valueWei.toString(16), data: preparedTx.calldata }]),
       ]);
       const gasPrice = BigInt(String(gasPriceHex)) || 1_000_000_000n;
       const gasLimit = BigInt(String(estHex)) * 125n / 100n + 50_000n;
@@ -866,7 +1014,7 @@ btn('btn-broadcast').addEventListener('click', (): void => {
       }
       const rawTx = await signLegacyTransaction({
         chainId: CHAIN_ID,
-        to: POOL,
+        to: p.pool,
         nonce: BigInt(String(nonceHex)),
         value: preparedTx.valueWei,
         gasLimit,

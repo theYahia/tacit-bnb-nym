@@ -395,7 +395,7 @@ export function mountMixnetAscii(host: HTMLElement): MixnetAsciiHandle {
       if (W < 74) {
         const bw = Math.max(30, W - 2);
         const activeCol = routeState === 'ok' ? 4 : (routeState === 'busy' ? 5 : (routeState === 'error' ? 6 : 1));
-        s.box(1, 0, bw, 3, 'BROWSER · 6-VEC GUARD', proving ? 7 : activeCol, 3);
+        s.box(1, 0, bw, 3, 'BROWSER · 9-VEC GUARD', proving ? 7 : activeCol, 3);
         const spin = BRAILLE_SPIN[Math.floor(t * 8) % BRAILLE_SPIN.length];
         s.text(3, 1, proving ? `${spin} Groth16 BN254 proving…` : 'EIP-155 · Groth16 · bp1 mem', proving ? 7 : 2, bw - 4);
 
@@ -445,7 +445,7 @@ export function mountMixnetAscii(host: HTMLElement): MixnetAsciiHandle {
         s.text(2, 1, 'Groth16 BN254', 2, leftW - 3);
         s.text(2, 2, 'Offline EIP-155', 2, leftW - 3);
       }
-      s.text(2, 3, shieldVerified ? '✓ 6/6 Guard OK' : '◈ 6-Vec Guard', shieldVerified ? 4 : 2, leftW - 3);
+      s.text(2, 3, shieldVerified ? '✓ 9/9 Guard OK' : '◈ 9-Vec Guard', shieldVerified ? 4 : 2, leftW - 3);
       s.text(2, 4, 'bp1 Memory Only', 1, leftW - 3);
 
       // 2. Wire Browser -> Nym Mixnet (Sphinx WSS)
@@ -576,8 +576,8 @@ export function mountMixnetAscii(host: HTMLElement): MixnetAsciiHandle {
       s.text(wallX, railY, badge, wallCol);
       const barrierEnd = wallX + badge.length;
       const barrierLabel = shieldVerified
-        ? ' 6/6 CLEARNET VECTORS DENIED (fetch·XHR·Beacon·SSE·WS·RTC) · 0 PACKETS'
-        : ' DIRECT CLEARNET BLOCKED · 6-Vector JS Guard + HTTP CSP · 0 LEAKS';
+        ? ' 9/9 CLEARNET VECTORS DENIED (fetch·XHR·Beacon·SSE·WS·RTC·WT·Worker·iframe)'
+        : ' DIRECT CLEARNET BLOCKED · 9-Vector JS Guard + HTTP CSP · 0 LEAKS';
       s.text(barrierEnd, railY, barrierLabel, shieldVerified ? 4 : 2, W - barrierEnd - 1);
     },
   });
@@ -644,10 +644,10 @@ export function mountCspAscii(host: HTMLElement): CspAsciiHandle {
       const spin = BRAILLE_SPIN[Math.floor(t * 8) % BRAILLE_SPIN.length];
 
       if (W < 64) {
-        s.text(1, 0, 'CLEARNET (NO JS GUARD) -> ║ HTTP CSP ║ ✕ 0 HTTP', blockedFetch || blockedXhr ? 6 : 2, W - 2);
-        s.text(1, 1, `  violations: ${violationCount}  fetch:${blockedFetch ? 'BLOCKED' : 'idle'}  xhr:${blockedXhr ? 'BLOCKED' : 'idle'}`, 2, W - 2);
-        s.text(1, 3, 'NYM WSS (SAME CSP)     => ║  wss:    ║ ▶ BSC97', nymState === 'ok' ? 4 : 2, W - 2);
-        s.text(1, 4, `  status: ${nymState === 'busy' ? spin + ' connecting' : nymDetail}`, nymState === 'ok' ? 5 : 2, W - 2);
+        s.text(1, 0, 'CLEARNET -> ║ HTTP CSP ║ x 0 HTTP', blockedFetch || blockedXhr ? 6 : 2, W - 2);
+        s.text(1, 1, `  hits:${violationCount} fetch:${blockedFetch ? 'DENY' : 'idle'} xhr:${blockedXhr ? 'DENY' : 'idle'}`, 2, W - 2);
+        s.text(1, 3, 'NYM WSS  => ║  wss:    ║ > BSC97', nymState === 'ok' ? 4 : 2, W - 2);
+        s.text(1, 4, `  ${nymState === 'busy' ? spin + ' connecting' : nymDetail}`, nymState === 'ok' ? 5 : 2, W - 2);
         return;
       }
 

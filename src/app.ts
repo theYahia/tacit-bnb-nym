@@ -18,7 +18,7 @@ async function run(): Promise<void> {
   try {
     const result = await runPreflight((message) => { statusElement.textContent = message; });
     statusElement.textContent = result.gate === 'passed'
-      ? 'Preflight passed: Direct & Nym RPC verified BSC Testnet (0x61) and exit IP differs. Open /bsc97.html for the live shielded pool client.'
+      ? 'Preflight passed: Direct & Nym RPC verified BSC Testnet (0x61) and exit IP differs. Open / for the zero-leak shielded pool console.'
       : 'Preflight blocked: Nym mixnet probe did not complete. Reload before retrying.';
     resultElement.hidden = false;
     resultElement.textContent = JSON.stringify(publicReport(result), null, 2);

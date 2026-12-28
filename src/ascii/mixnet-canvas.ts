@@ -13,6 +13,7 @@ export interface MixnetAsciiHandle {
   setProving(proving: boolean): void;
   pulseRpc(method: string): void;
   flashShield(): void;
+  resize(): void;
   destroy(): void;
 }
 
@@ -24,13 +25,13 @@ export interface CspAsciiHandle {
 
 const PALETTE = [
   '#1e293b', // 0: subtle grid / faint fiber
-  '#475569', // 1: dim box frame
-  '#8b99ab', // 2: muted label / wire
-  '#e2e8f0', // 3: bright ink
+  '#4c5f76', // 1: slate frame
+  '#8c9db2', // 2: muted label / wire
+  '#f3f6fb', // 3: bright ink
   '#10b981', // 4: emerald active
-  '#34d399', // 5: bright emerald pulse
+  '#25cb93', // 5: bright emerald pulse
   '#f43f5e', // 6: rose blocked / clearnet barrier
-  '#fbbf24', // 7: amber ZK prover
+  '#f59e0b', // 7: amber ZK prover
 ] as const;
 
 const BRAILLE_SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'] as const;
@@ -618,6 +619,10 @@ export function mountMixnetAscii(host: HTMLElement): MixnetAsciiHandle {
         probes[i].active = true;
         probes[i].progress = i * 0.14;
       }
+      surface.requestImmediatePaint();
+    },
+    resize(): void {
+      surface.measureAndResize();
       surface.requestImmediatePaint();
     },
     destroy(): void {

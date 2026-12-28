@@ -16,6 +16,16 @@ import type { ProductionHistory } from '../tacit/production-core.ts';
 import { ProductionPrivateWallet } from '../tacit/private-payout.ts';
 import type { PrivatePayoutBuild } from '../tacit/private-payout.ts';
 import { decryptIdentityEnvelope, encryptIdentityEnvelope } from '../tacit/identity-envelope.ts';
+import {
+  applySettledPaymentToHistory,
+  createAgentWallet,
+  createDemoAgentPoolState,
+  encodeTacitPayUri,
+  formatTokenAmount,
+  parseTacitPayUri,
+  verifyPrivateReceipt,
+} from '../sdk/tacit-agent-pay.ts';
+import type { AgentAssetSymbol, AgentStealthWallet, PrivatePaymentReceipt, TacitPayInvoice } from '../sdk/tacit-agent-pay.ts';
 import { makeEvmPoolZk, poolAsset, extDataHash } from '../../vendor/tacit/dapp/evm-pool-zk.js';
 import type { PrivateZkOptions } from '../../vendor/tacit/dapp/evm-pool-zk.js';
 import { evmPoolKeys, sealNote } from '../../vendor/tacit/dapp/evm-pool-wallet.js';
@@ -42,7 +52,8 @@ const SCALAR = 11579208923731619542357098500868790785283756427907490438260516314
 
 interface PoolAssetProfile {
   readonly id: 'tbnb' | 'tusd';
-  readonly symbol: string;
+  readonly symbol: AgentAssetSymbol;
+  readonly label: string;
   readonly pool: string;
   readonly token: string;
   readonly deployBlock: string;
@@ -51,10 +62,12 @@ interface PoolAssetProfile {
   readonly exitTx: string;
   readonly defaultPoolBal: string;
   readonly defaultExitBal: string;
+  readonly quickChips: readonly string[];
   readonly checkpoint: {
     readonly throughBlock: string;
     readonly root: string;
     readonly leavesCount: number;
+    readonly nullifiers: readonly string[];
     readonly logs: readonly unknown[];
   };
 }
@@ -63,6 +76,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
   tbnb: Object.freeze({
     id: 'tbnb',
     symbol: 'tBNB',
+    label: 'BSC97 Native tBNB Pool',
     pool: BSC97_POOL_CHECKPOINT.pool,
     token: ZERO,
     deployBlock: '0x8ff90f1',
@@ -71,19 +85,22 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
     exitTx: '0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139',
     defaultPoolBal: '0.000700 tBNB',
     defaultExitBal: '0.000300 tBNB',
+    quickChips: ['0.0003', '0.0005', '0.001'],
     checkpoint: BSC97_POOL_CHECKPOINT,
   }),
   tusd: Object.freeze({
     id: 'tusd',
     symbol: 'tUSD',
+    label: 'BSC97 BEP-20 tUSD Shielded Pool',
     pool: BSC97_BEP20_CHECKPOINT.pool,
     token: BSC97_BEP20_CHECKPOINT.bep20Contract,
     deployBlock: BSC97_BEP20_CHECKPOINT.deployBlock,
     throughBlock: BSC97_BEP20_CHECKPOINT.throughBlock,
     exitRecipient: BSC97_BEP20_CHECKPOINT.exitRecipient,
     exitTx: BSC97_BEP20_CHECKPOINT.gaslessExitTx,
-    defaultPoolBal: '70.000000 tUSD',
-    defaultExitBal: '29.000000 tUSD (0 tBNB gas!)',
+    defaultPoolBal: '95.000000 tUSD',
+    defaultExitBal: '29.000000 tUSD (0 tBNB gas)',
+    quickChips: ['5', '10', '25'],
     checkpoint: BSC97_BEP20_CHECKPOINT,
   }),
 });
@@ -130,12 +147,9 @@ function textareaEl(id: string): HTMLTextAreaElement {
   return node;
 }
 function formatUnits(weiInput: string | bigint, symbol: string): string {
-  const wei = typeof weiInput === 'bigint' ? weiInput : BigInt(weiInput);
-  const whole = wei / 10n ** 18n;
-  const frac = (wei % 10n ** 18n).toString().padStart(18, '0').slice(0, 6);
-  return `${whole}.${frac} ${symbol}`;
+  return formatTokenAmount(weiInput, symbol);
 }
-function parseTbnbDecimal(raw: string): { readonly amount: string; readonly amountWei: bigint } {
+function parseDecimalAmount(raw: string): { readonly amount: string; readonly amountWei: bigint } {
   const trimmed = raw.trim();
   if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,18})?$/.test(trimmed)) {
     throw new Error('Enter a valid positive decimal (up to 18 decimals).');
@@ -162,9 +176,23 @@ function ephemeral(): bigint {
     if (scalar > 0n && scalar < SCALAR) return scalar;
   }
 }
+async function copyTextWithFeedback(trigger: HTMLButtonElement, text: string): Promise<void> {
+  if (!text) return;
+  const prev = trigger.textContent ?? 'Copy';
+  try {
+    await navigator.clipboard.writeText(text);
+    trigger.textContent = 'Copied';
+    setTimeout(() => { trigger.textContent = prev; }, 1400);
+  } catch {
+    trigger.textContent = 'Select & Copy';
+    setTimeout(() => { trigger.textContent = prev; }, 1600);
+  }
+}
 
 const statusBar = el('live-status');
 const routeViz = el('route-viz');
+const ribbonTag = el('ribbon-route-tag');
+
 function setStatus(text: string, tone: 'busy' | 'ok' | 'error'): void {
   statusBar.textContent = text;
   statusBar.dataset.tone = tone;
@@ -188,8 +216,40 @@ function setAuditStep(id: string, state: 'idle' | 'busy' | 'ok' | 'error', label
   const mark = state === 'ok' ? '✓' : state === 'busy' ? '◌' : state === 'error' ? '×' : '';
   node.textContent = mark ? `${mark} ${label}` : label;
 }
+function setRibbonState(state: 'idle' | 'busy' | 'ok' | 'error', label: string): void {
+  ribbonTag.dataset.state = state;
+  ribbonTag.textContent = label;
+}
 
-// Live browser resource auditor (PerformanceObserver)
+// ─── Primary 3-Mode Workspace Switcher (Wallet / Agent P2P / Security Audit) ──
+type WorkspaceMode = 'wallet' | 'agent' | 'audit';
+const MODE_MAP: Readonly<Record<WorkspaceMode, { readonly btnId: string; readonly panelId: string }>> = {
+  wallet: { btnId: 'mode-btn-wallet', panelId: 'mode-wallet' },
+  agent: { btnId: 'mode-btn-agent', panelId: 'mode-agent' },
+  audit: { btnId: 'mode-btn-audit', panelId: 'mode-audit' },
+};
+let activeMode: WorkspaceMode = 'wallet';
+const asciiViz = mountMixnetAscii(el('mixnet-ascii'));
+
+function switchMode(next: WorkspaceMode): void {
+  activeMode = next;
+  for (const [mode, ids] of Object.entries(MODE_MAP) as [WorkspaceMode, { btnId: string; panelId: string }][]) {
+    const selected = mode === next;
+    btn(ids.btnId).setAttribute('aria-selected', String(selected));
+    el(ids.panelId).hidden = !selected;
+  }
+  if (next === 'audit') {
+    requestAnimationFrame(() => { asciiViz.resize(); });
+  }
+}
+
+for (const [mode, ids] of Object.entries(MODE_MAP) as [WorkspaceMode, { btnId: string; panelId: string }][]) {
+  btn(ids.btnId).addEventListener('click', () => switchMode(mode));
+}
+btn('header-tunnel-tag').addEventListener('click', () => switchMode('audit'));
+btn('btn-goto-agent-from-wallet').addEventListener('click', () => switchMode('agent'));
+
+// ─── Live Browser Resource Auditor (PerformanceObserver) ──────────────────────
 const rpcOrigins = new Set(TESTNET_RPCS.map((url) => new URL(url).origin));
 const echoOrigin = new URL(TESTNET_ECHO).origin;
 
@@ -215,10 +275,12 @@ function renderAudit(): void {
   el('aud-rpc').parentElement?.setAttribute('data-leaked', String(auditCounts.rpc > 0));
   el('aud-echo').parentElement?.setAttribute('data-leaked', String(auditCounts.echo > 0));
   el('aud-other').parentElement?.setAttribute('data-leaked', String(auditCounts.other > 0));
+  el('header-tunnel-tag').setAttribute('data-leaked', String(totalLeaks > 0));
   el('audit-badge').textContent = totalLeaks > 0
     ? `WARNING: ${totalLeaks} direct leak(s)`
     : '0 direct RPC / echo / unknown leaks';
 }
+
 function classifyUrl(raw: string): void {
   try {
     const parsed = new URL(raw, location.origin);
@@ -242,12 +304,10 @@ if (typeof PerformanceObserver === 'function') {
   } catch { /* unsupported observer option */ }
 }
 
-// Live Nym RPC telemetry stream (latest 20 requests)
-const asciiViz = mountMixnetAscii(el('mixnet-ascii'));
+// ─── Live Nym RPC Telemetry Stream ────────────────────────────────────────────
 const telemetryLog: NymRpcTelemetry[] = [];
 function appendTelemetry(entry: NymRpcTelemetry): void {
   auditCounts.nymRpc++;
-  // At least 1 active encrypted WSS gateway inside the Nym worker once RPC succeeds
   if (auditCounts.gw === 0 && entry.status === 'ok') auditCounts.gw = 1;
   renderAudit();
   asciiViz.pulseRpc(entry.method);
@@ -273,7 +333,7 @@ function appendTelemetry(entry: NymRpcTelemetry): void {
   }
 }
 
-// Dynamically render committed benchmark report JSON + Multicall3 live probe slot
+// ─── 4-Flow Benchmark Table ───────────────────────────────────────────────────
 const FLOW_META: Readonly<Record<string, readonly [string, string]>> = {
   POOL_HISTORY: ['Pool History', '4 · head+logs'],
   POOL_RECOVERY_READ_ONLY: ['Pool Recovery', '3 · head+logs'],
@@ -292,8 +352,8 @@ function renderBenchmarkTable(): void {
     const n = benchmarkReport.warmSummary.find((s) => s.flowId === flowId && s.route === 'nym');
     const tr = document.createElement('tr');
     const [flowLabel, callLabel] = FLOW_META[flowId] ?? [flowId, ''];
-    const directText = d ? `${asciiBar(d.medianMs, 6000, 6)} ${Math.round(d.medianMs).toLocaleString('en-US')}/${Math.round(d.p95Ms).toLocaleString('en-US')}` : '1× live';
-    const nymText = n ? `${asciiBar(n.medianMs, 6000, 6)} ${Math.round(n.medianMs).toLocaleString('en-US')}/${Math.round(n.p95Ms).toLocaleString('en-US')}` : '1× live';
+    const directText = d ? `${asciiBar(d.medianMs, 6000, 5)} ${Math.round(d.medianMs).toLocaleString('en-US')}/${Math.round(d.p95Ms).toLocaleString('en-US')}` : '1× live';
+    const nymText = n ? `${asciiBar(n.medianMs, 6000, 5)} ${Math.round(n.medianMs).toLocaleString('en-US')}/${Math.round(n.p95Ms).toLocaleString('en-US')}` : '1× live';
     for (const [idx, cell] of [flowLabel, callLabel, directText, nymText].entries()) {
       const td = document.createElement('td');
       if (idx === 2 || idx === 3) td.className = idx === 3 ? 'bench-nym' : 'bench-direct';
@@ -312,19 +372,33 @@ function renderBenchmarkTable(): void {
 }
 renderBenchmarkTable();
 
-// Clean tab switching
-const tabButtons = [btn('tab-btn-guard'), btn('tab-btn-bench'), btn('tab-btn-txs'), btn('tab-btn-sdk')];
-for (const tabBtn of tabButtons) {
-  tabBtn.addEventListener('click', (): void => {
-    for (const other of tabButtons) {
-      const selected = other === tabBtn;
-      other.setAttribute('aria-selected', String(selected));
-      const panelId = other.getAttribute('aria-controls');
-      if (panelId) el(panelId).hidden = !selected;
-    }
+// ─── Sub-Tab Wiring (Security Audit & Agent Dev Snippets) ─────────────────────
+function wireTabGroup(buttonIds: readonly string[]): void {
+  const buttons = buttonIds.map((id) => btn(id));
+  for (const tabBtn of buttons) {
+    tabBtn.addEventListener('click', (): void => {
+      for (const other of buttons) {
+        const selected = other === tabBtn;
+        other.setAttribute('aria-selected', String(selected));
+        const panelId = other.getAttribute('aria-controls');
+        if (panelId) el(panelId).hidden = !selected;
+      }
+    });
+  }
+}
+wireTabGroup(['tab-btn-guard', 'tab-btn-bench', 'tab-btn-txs', 'tab-btn-sdk']);
+wireTabGroup(['agent-dev-tab-sdk', 'agent-dev-tab-mcp', 'agent-dev-tab-cli']);
+
+for (const copyBtn of document.querySelectorAll<HTMLButtonElement>('[data-copy-target]')) {
+  copyBtn.addEventListener('click', (): void => {
+    const targetId = copyBtn.dataset.copyTarget;
+    if (!targetId) return;
+    const text = document.getElementById(targetId)?.textContent ?? '';
+    void copyTextWithFeedback(copyBtn, text);
   });
 }
 
+// ─── Shared State ─────────────────────────────────────────────────────────────
 let nymTransport: LiveNymTransport | null = null;
 let wasmTunnelTornDown = false;
 let lastTunnelConnectMs: number | null = null;
@@ -338,21 +412,122 @@ const core = new ProductionTacitCore();
 function currentRpcUrl(): string {
   return selectEl('rpc-select').value;
 }
+
+function renderQuickChips(): void {
+  const p = activeProfile();
+  const host = el('amount-chips');
+  host.textContent = '';
+  for (const val of p.quickChips) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip-btn';
+    chip.textContent = `${val} ${p.symbol}`;
+    chip.addEventListener('click', () => {
+      inputEl('action-amount').value = val;
+    });
+    host.appendChild(chip);
+  }
+}
+
+function syncActionModeUi(): void {
+  const p = activeProfile();
+  const mode = selectEl('wallet-action').value as 'deposit' | 'payment' | 'exit';
+  btn('act-btn-deposit').setAttribute('aria-pressed', String(mode === 'deposit'));
+  btn('act-btn-payment').setAttribute('aria-pressed', String(mode === 'payment'));
+  btn('act-btn-exit').setAttribute('aria-pressed', String(mode === 'exit'));
+
+  const extra = el('action-extra-fields');
+  const uriRow = el('action-uri-row');
+  const recLabel = el('action-recipient-label');
+  const recInput = inputEl('action-recipient');
+  const amtLabel = el('action-amount-label');
+  const helper = el('action-helper-text');
+  amtLabel.textContent = `Amount (${p.symbol})`;
+
+  helper.textContent = '';
+  const lead = document.createElement('strong');
+  if (mode === 'deposit') {
+    extra.hidden = true;
+    uriRow.hidden = true;
+    lead.textContent = `Shield into ${p.symbol} pool: `;
+    helper.appendChild(lead);
+    helper.appendChild(document.createTextNode(
+      p.id === 'tbnb'
+        ? 'seals a 0.001 tBNB note owned strictly by your bp1 stealth key. Local proving requires 0 tBNB.'
+        : 'seals a BEP-20 tUSD note owned strictly by your bp1 stealth key. Local proving requires 0 tBNB.',
+    ));
+  } else if (mode === 'payment') {
+    extra.hidden = false;
+    uriRow.hidden = false;
+    recLabel.textContent = 'Recipient Stealth Address (bp1…)';
+    recInput.placeholder = 'bp1…';
+    recInput.maxLength = 203;
+    lead.textContent = 'Anonymous in-pool transfer (bp1 → bp1): ';
+    helper.appendChild(lead);
+    helper.appendChild(document.createTextNode('zero sender, zero recipient, and zero amount visible on BSC. Change returns privately to your bp1 key.'));
+  } else {
+    extra.hidden = false;
+    uriRow.hidden = true;
+    recLabel.textContent = 'Fresh Public Exit Address (0x…)';
+    recInput.placeholder = '0x… (fresh unlinkable address)';
+    recInput.maxLength = 42;
+    lead.textContent = 'Unlinkable exit to 0x address: ';
+    helper.appendChild(lead);
+    helper.appendChild(document.createTextNode('breaks on-chain link from your original deposit; BEP-20 relayer fees are bound inside the Groth16 proof.'));
+  }
+  renderQuickChips();
+}
+
+function refreshRequestUri(): void {
+  if (ephemeralKeys === null) return;
+  const p = activeProfile();
+  const amtRaw = inputEl('req-uri-amount').value.trim() || (p.id === 'tusd' ? '5' : '0.0003');
+  const memo = inputEl('req-uri-memo').value.trim() || 'private-invoice';
+  try {
+    const { amount, amountWei } = parseDecimalAmount(amtRaw);
+    const uri = encodeTacitPayUri({
+      schema: 'tacit-pay/1',
+      invoiceId: 'req-' + p.id,
+      chainId: 97,
+      assetSymbol: p.symbol,
+      pool: p.pool,
+      token: p.token,
+      to: ephemeralKeys.address,
+      amount,
+      amountWei: amountWei.toString(),
+      memo,
+      createdAt: new Date().toISOString(),
+    });
+    inputEl('req-uri-output').value = uri;
+  } catch {
+    inputEl('req-uri-output').value = 'Enter a valid positive amount';
+  }
+}
+
 function applyCheckpointPreview(): void {
   const p = activeProfile();
   el('m-chain').textContent = '0x61 (BSC97 · checkpoint)';
   el('m-root').textContent = p.checkpoint.root.slice(0, 14) + '…' + p.checkpoint.root.slice(-8);
   el('m-root').title = p.checkpoint.root;
-  el('m-leaves').textContent = `${p.checkpoint.leavesCount} leaves · ${p.checkpoint.logs.length} txs · 2 spent`;
+  el('m-leaves').textContent = `${p.checkpoint.leavesCount} leaves · ${p.checkpoint.logs.length} txs · ${p.checkpoint.nullifiers.length} spent`;
   el('m-pool-bal').textContent = p.defaultPoolBal;
   el('m-exit-bal').textContent = p.defaultExitBal;
   el('m-latency').textContent = 'Click Connect / Audit';
+  el('wallet-pool-label').textContent = p.label;
+  el('action-asset-badge').textContent = p.symbol;
+  el('wallet-pool-summary').textContent = `Pool: ${p.defaultPoolBal} · ${p.checkpoint.leavesCount} leaves`;
+  el('wallet-sync-badge').textContent = 'Checkpoint verified';
+  inputEl('action-amount').value = p.quickChips[0] ?? '0.0003';
+  inputEl('req-uri-amount').value = p.id === 'tusd' ? '5' : '0.0003';
+
   const scanLink = document.getElementById('link-pool-scan');
   if (scanLink instanceof HTMLAnchorElement) scanLink.href = `https://testnet.bscscan.com/address/${p.pool}#code`;
   const srcLink = document.getElementById('link-pool-sourcify');
   if (srcLink instanceof HTMLAnchorElement) srcLink.href = `https://repo.sourcify.dev/97/${p.pool}`;
   asciiViz.setPoolSummary(`${p.pool.slice(0, 8)}…${p.pool.slice(-4)} · ${p.symbol}`);
   setFeedback('scan-feedback', `Verified ${p.symbol} checkpoint loaded · Connect Nym to re-verify live via Multicall3`, 'ok');
+  syncActionModeUi();
+  refreshRequestUri();
 }
 applyCheckpointPreview();
 
@@ -366,28 +541,33 @@ function selectAsset(next: 'tbnb' | 'tusd'): void {
   applyCheckpointPreview();
   updateShieldedBalanceDisplay();
   syncWalletControls();
-  setStatus(`Switched active shielded pool to ${activeProfile().symbol} (${activeProfile().pool.slice(0, 10)}…). Click Connect Nym & Scan to re-verify live via Multicall3.`, 'ok');
+  setStatus(`Switched active shielded pool to ${activeProfile().symbol} (${activeProfile().pool.slice(0, 10)}…).`, 'ok');
 }
 btn('btn-asset-tbnb').addEventListener('click', () => selectAsset('tbnb'));
 btn('btn-asset-tusd').addEventListener('click', () => selectAsset('tusd'));
 
 function updateHeaderBadge(): void {
-  const tag = el('header-tunnel-tag');
+  const label = el('header-tunnel-label');
   const st = nymTransport?.state() ?? 'idle';
-  tag.textContent = st === 'ready'
+  label.textContent = st === 'ready'
     ? 'Nym Ready · 0 Leaks'
     : st === 'failed'
       ? 'Fail-Closed'
       : '0 Leaks';
 }
+
 function syncWalletControls(): void {
   const hasWallet = ephemeralKeys !== null;
   const hasTunnel = nymTransport !== null && nymTransport.state() === 'ready';
+  btn('btn-copy-bp1').disabled = !hasWallet;
+  btn('btn-req-uri-toggle').disabled = !hasWallet;
   btn('btn-env-export').disabled = !hasWallet;
   btn('btn-rescan-bal').disabled = !(hasWallet && (hasTunnel || liveHistory !== null));
   btn('btn-prove').disabled = !hasWallet;
   btn('btn-broadcast').disabled = preparedTx === null || liveHistory === null;
-  btn('btn-reset-tunnel').disabled = nymTransport === null;
+  const resetBtn = btn('btn-reset-tunnel');
+  resetBtn.disabled = nymTransport === null;
+  resetBtn.hidden = nymTransport === null;
   btn('btn-nym-echo').disabled = !hasTunnel;
   btn('btn-live-3flow').disabled = !hasTunnel;
   const echoNode = el('m-nym-echo');
@@ -408,32 +588,58 @@ selectEl('rpc-select').addEventListener('change', (): void => {
     nymTransport.setRpcUrl(nextRpc);
     setStatus(`Switched active Nym tunnel target to ${nextHost} (instant, 0 clearnet).`, 'ok');
   } else {
-    setStatus(`Selected Nym RPC target: ${nextHost}. Click Connect Nym & Scan to verify via Nym.`, 'ok');
+    setStatus(`Selected Nym RPC target: ${nextHost}. Click Connect Nym to verify via mixnet.`, 'ok');
   }
 });
 
-selectEl('wallet-action').addEventListener('change', (): void => {
-  const mode = selectEl('wallet-action').value;
-  const extra = el('action-extra-fields');
-  const recLabel = el('action-recipient-label');
-  const recInput = inputEl('action-recipient');
+for (const [btnId, mode] of [
+  ['act-btn-deposit', 'deposit'],
+  ['act-btn-payment', 'payment'],
+  ['act-btn-exit', 'exit'],
+] as const) {
+  btn(btnId).addEventListener('click', () => {
+    selectEl('wallet-action').value = mode;
+    preparedTx = null;
+    syncActionModeUi();
+    syncWalletControls();
+  });
+}
+selectEl('wallet-action').addEventListener('change', () => {
   preparedTx = null;
-  if (mode === 'deposit') {
-    extra.hidden = true;
-  } else if (mode === 'payment') {
-    extra.hidden = false;
-    recLabel.textContent = 'Private recipient (bp1… address)';
-    recInput.placeholder = 'bp1…';
-    recInput.maxLength = 203;
-  } else {
-    extra.hidden = false;
-    recLabel.textContent = 'Public EVM exit address (0x…)';
-    recInput.placeholder = '0x… (fresh unlinkable address)';
-    recInput.maxLength = 42;
-  }
+  syncActionModeUi();
   syncWalletControls();
 });
 
+btn('btn-copy-bp1').addEventListener('click', () => {
+  if (ephemeralKeys !== null) void copyTextWithFeedback(btn('btn-copy-bp1'), ephemeralKeys.address);
+});
+btn('btn-req-uri-toggle').addEventListener('click', () => {
+  const panel = el('req-uri-panel');
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) refreshRequestUri();
+});
+inputEl('req-uri-amount').addEventListener('input', refreshRequestUri);
+inputEl('req-uri-memo').addEventListener('input', refreshRequestUri);
+btn('btn-copy-req-uri').addEventListener('click', () => {
+  void copyTextWithFeedback(btn('btn-copy-req-uri'), inputEl('req-uri-output').value);
+});
+
+btn('btn-parse-uri').addEventListener('click', () => {
+  try {
+    const parsed = parseTacitPayUri(inputEl('action-uri-input').value);
+    const targetAsset = parsed.assetSymbol === 'tUSD' ? 'tusd' : 'tbnb';
+    if (activeAssetId !== targetAsset) selectAsset(targetAsset);
+    selectEl('wallet-action').value = 'payment';
+    syncActionModeUi();
+    inputEl('action-recipient').value = parsed.to;
+    inputEl('action-amount').value = parsed.amount;
+    setFeedback('prove-feedback', `Loaded stealth invoice ${parsed.invoiceId} (${parsed.amount} ${parsed.assetSymbol} · ${parsed.memo}).`, 'ok');
+  } catch (err) {
+    setFeedback('prove-feedback', `Invalid stealth URI: ${err instanceof Error ? err.message : 'PARSE_ERROR'}`, 'error');
+  }
+});
+
+// ─── Nym Mixnet Transport & Live Pool Scan ────────────────────────────────────
 async function ensureNym(): Promise<LiveNymTransport> {
   const wantedRpc = currentRpcUrl();
   if (wasmTunnelTornDown) {
@@ -456,7 +662,7 @@ async function ensureNym(): Promise<LiveNymTransport> {
     setupRetryDelayMs: 3_000,
     onSetupRetry: ({ attempt, maxAttempts }): void => {
       setFeedback('scan-feedback', `Nym topology/epoch sync — retrying Nym tunnel (${attempt}/${maxAttempts}, 0 clearnet fallback)…`, 'busy');
-      setStatus(`Nym mainnet topology transition — retrying Nym mixnet tunnel (${attempt}/${maxAttempts}) without clearnet fallback…`, 'busy');
+      setStatus(`Nym mainnet topology transition — retrying Nym tunnel (${attempt}/${maxAttempts}) with 0 clearnet fallback…`, 'busy');
     },
     onTelemetry: appendTelemetry,
   });
@@ -470,7 +676,8 @@ async function ensureNym(): Promise<LiveNymTransport> {
 function updateShieldedBalanceDisplay(): { readonly balanceWei: bigint; readonly unspentNotes: number } {
   const p = activeProfile();
   if (privateWallet === null || liveHistory === null) {
-    el('m-priv-bal').textContent = `0.000000 ${p.symbol} · 0 notes`;
+    el('m-priv-bal').textContent = `0.000000 ${p.symbol}`;
+    el('m-priv-notes').textContent = '0 unspent notes';
     return { balanceWei: 0n, unspentNotes: 0 };
   }
   const asset = poolAsset({ chainId: CHAIN_ID, pool: p.pool, token: p.token });
@@ -483,7 +690,8 @@ function updateShieldedBalanceDisplay(): { readonly balanceWei: bigint; readonly
       unspentNotes++;
     }
   }
-  el('m-priv-bal').textContent = `${formatUnits(balanceWei, p.symbol)} · ${unspentNotes} note${unspentNotes === 1 ? '' : 's'}`;
+  el('m-priv-bal').textContent = formatUnits(balanceWei, p.symbol);
+  el('m-priv-notes').textContent = `${unspentNotes} unspent note${unspentNotes === 1 ? '' : 's'}`;
   if (selectEl('wallet-action').value === 'exit' && balanceWei > 0n) {
     const whole = balanceWei / 10n ** 18n;
     const frac = (balanceWei % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
@@ -502,12 +710,13 @@ btn('btn-reset-tunnel').addEventListener('click', (): void => {
     if (wasReady) wasmTunnelTornDown = true;
     routeViz.dataset.active = 'idle';
     asciiViz.setState('idle');
+    setRibbonState('idle', 'Nym Disconnected');
     el('m-nym-echo').textContent = 'Connect Nym first';
     syncWalletControls();
     setStatus(
       wasReady
-        ? 'Nym WASM tunnel disconnected cleanly. Reload the page to open a new Nym tunnel.'
-        : 'Cleared failed Nym bootstrap state. Click Connect Nym & Scan to retry via Nym.',
+        ? 'Nym WASM tunnel disconnected cleanly. Reload the page to open a fresh Nym tunnel.'
+        : 'Cleared failed Nym bootstrap state. Click Connect Nym to retry.',
       'ok',
     );
   })();
@@ -521,15 +730,16 @@ async function runPoolScanOverNym(): Promise<void> {
   const t0 = performance.now();
   routeViz.dataset.active = 'busy';
   asciiViz.setState('busy');
+  setRibbonState('busy', 'Connecting Nym…');
   setProgress('scan-progress-wrap', 'scan-progress-bar', 12);
-  setStatus(`Connecting Nym 3-hop mixnet and scanning ${p.symbol} pool via Multicall3 (0 clearnet)…`, 'busy');
-  setFeedback('scan-feedback', 'Loading SDK & connecting Nym tunnel (10–40s cold start)…', 'busy');
+  setStatus(`Connecting Nym 3-hop mixnet and verifying ${p.symbol} pool via Multicall3 (0 direct RPC)…`, 'busy');
+  setFeedback('scan-feedback', 'Connecting Nym tunnel (10–40s cold start)…', 'busy');
   try {
     const t = await ensureNym();
-    setProgress('scan-progress-wrap', 'scan-progress-bar', 38);
-    setFeedback('scan-feedback', `Tunnel ready. Executing Multicall3 snapshot + canonical ${p.symbol} Merkle verify via Nym…`, 'busy');
+    setProgress('scan-progress-wrap', 'scan-progress-bar', 40);
+    setRibbonState('busy', 'Scanning via Nym…');
+    setFeedback('scan-feedback', `Tunnel ready. Running Multicall3 snapshot + ${p.symbol} Merkle verify via Nym…`, 'busy');
     const queryStart = performance.now();
-    // Single-round-trip Multicall3 aggregate3 snapshot over Nym (5 calls in 1 RPC!)
     const mcCalls = buildPoolSnapshotCalls({
       pool: p.pool,
       exitRecipient: p.exitRecipient,
@@ -538,7 +748,7 @@ async function runPoolScanOverNym(): Promise<void> {
     });
     const mcRaw = String(await t.rpc('eth_call', [{ to: MULTICALL3_ADDRESS, data: encodeAggregate3(mcCalls) }, 'latest']));
     const snapshot = decodePoolSnapshot(decodeAggregate3Result(mcRaw));
-    setProgress('scan-progress-wrap', 'scan-progress-bar', 68);
+    setProgress('scan-progress-wrap', 'scan-progress-bar', 70);
 
     const history = await core.history(
       { pool: p.pool, fromBlock: p.deployBlock, headSelector: HEAD_SELECTOR, transactTopic: PAYOUT_TRANSACT_TOPIC },
@@ -548,7 +758,7 @@ async function runPoolScanOverNym(): Promise<void> {
         checkpoint: p.checkpoint,
         onProgress: (prog): void => {
           if (prog.phase === 'logs') {
-            setProgress('scan-progress-wrap', 'scan-progress-bar', 70 + (prog.done / Math.max(1, prog.total)) * 20);
+            setProgress('scan-progress-wrap', 'scan-progress-bar', 72 + (prog.done / Math.max(1, prog.total)) * 18);
           } else if (prog.phase === 'head') {
             setProgress('scan-progress-wrap', 'scan-progress-bar', 94);
           }
@@ -560,7 +770,7 @@ async function runPoolScanOverNym(): Promise<void> {
     liveHistory = history;
     const rootHex = '0x' + zk.tree(history.leaves).root.toString(16).padStart(64, '0');
     if (rootHex.toLowerCase() !== snapshot.root.toLowerCase()) throw new Error('MULTICALL3_ROOT_MISMATCH');
-    el('m-chain').textContent = `0x61 (BSC97 · LIVE)`;
+    el('m-chain').textContent = '0x61 (BSC97 · LIVE)';
     el('m-root').textContent = rootHex.slice(0, 14) + '…' + rootHex.slice(-8);
     el('m-root').title = rootHex;
     el('m-leaves').textContent = `${history.leaves.length} leaves · ${history.transacts.length} txs · ${history.spent.size} spent`;
@@ -573,16 +783,20 @@ async function runPoolScanOverNym(): Promise<void> {
     el('m-latency').textContent = !wasWarm
       ? `${queryMs} ms (${totalMs} ms cold)`
       : (lastTunnelConnectMs !== null ? `${queryMs} ms (warm · ${lastTunnelConnectMs} ms cold)` : `${queryMs} ms (warm)`);
+    el('wallet-pool-summary').textContent = `Pool: ${formatUnits(snapshot.poolBalanceWei, p.symbol)} · ${history.leaves.length} leaves (LIVE)`;
+    el('wallet-sync-badge').textContent = `Live via Nym · ${queryMs} ms`;
     updateShieldedBalanceDisplay();
     routeViz.dataset.active = 'ok';
     asciiViz.setState('ok');
     asciiViz.setPoolSummary(`${history.leaves.length} leaves · ${formatUnits(snapshot.poolBalanceWei, p.symbol)}`);
+    setRibbonState('ok', `Nym 3-Hop · Live (${queryMs} ms)`);
     setProgress('scan-progress-wrap', 'scan-progress-bar', null);
     setFeedback('scan-feedback', `Verified live BSC97 ${p.symbol} Merkle root + Multicall3 via Nym in ${queryMs} ms (0 direct RPC).`, 'ok');
     setStatus(`Live BSC97 ${p.symbol} pool verified through Nym mixnet (${history.transacts.length} Transact events, Merkle root matched).`, 'ok');
   } catch (error) {
     routeViz.dataset.active = 'idle';
     asciiViz.setState('error');
+    setRibbonState('error', 'Fail-Closed (0 Clearnet)');
     setProgress('scan-progress-wrap', 'scan-progress-bar', null);
     const msg = error instanceof Error ? error.message : 'NYM_SCAN_FAILED';
     setFeedback('scan-feedback', `Scan failed closed (no direct fallback): ${msg}`, 'error');
@@ -598,10 +812,10 @@ btn('btn-scan-pool').addEventListener('click', (): void => {
   void runPoolScanOverNym().catch((): void => {});
 });
 
+// ─── 9-Vector Bypass Guard & Nym Echo ─────────────────────────────────────────
 async function runNineVectorBypassTest(): Promise<boolean> {
   setFeedback('bypass-feedback', 'Testing all 9 clearnet bypass & escape vectors…', 'busy');
   const results: [string, string][] = [];
-
   const tryBlocked = (fn: () => void): string => {
     try { fn(); return 'UNEXPECTED_SUCCESS'; }
     catch (e) { return e instanceof Error ? e.message : 'BLOCKED'; }
@@ -619,7 +833,6 @@ async function runNineVectorBypassTest(): Promise<boolean> {
   results.push(['m-guard-xhr', tryBlocked(() => { const xhr = new XMLHttpRequest(); xhr.open('GET', `${TESTNET_ECHO}/?format=json`, true); xhr.send(); })]);
   results.push(['m-guard-beacon', tryBlocked(() => { navigator.sendBeacon(TESTNET_RPC, '{}'); })]);
   results.push(['m-guard-sse', tryBlocked(() => { new EventSource(TESTNET_RPC).close(); })]);
-  // Test unlisted third-party RPC WSS host (proves topology/Nym-port allowlist, not just static denylist)
   results.push(['m-guard-ws', tryBlocked(() => { new WebSocket('wss://bsc-testnet.drpc.org').close(); })]);
   results.push(['m-guard-webrtc', tryBlocked(() => { new RTCPeerConnection().close(); })]);
   results.push(['m-guard-wt', typeof globalThis.WebTransport === 'function'
@@ -687,7 +900,7 @@ btn('btn-nym-echo').addEventListener('click', (): void => {
   void runNymEcho().catch((): void => {});
 });
 
-// Exact 1:1 browser live probe matching the 4 benchmark flows (including Multicall3!)
+// ─── 1× Live 4-Flow Benchmark Probe ───────────────────────────────────────────
 btn('btn-live-3flow').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
     const probeBtn = btn('btn-live-3flow');
@@ -757,13 +970,18 @@ btn('btn-live-3flow').addEventListener('click', (): void => {
   })();
 });
 
+// ─── Wallet Identity, Envelope Backup & Groth16 Proving ───────────────────────
 function installIdentity(seed: Uint8Array<ArrayBuffer>): void {
   identitySeed = new Uint8Array(seed);
   ephemeralKeys = evmPoolKeys(zk, new Uint8Array(identitySeed));
   privateWallet = new ProductionPrivateWallet(new Uint8Array(identitySeed));
   preparedTx = null;
-  el('m-bp1').textContent = ephemeralKeys.address;
+  const bp1Node = el('m-bp1');
+  bp1Node.textContent = ephemeralKeys.address;
+  bp1Node.dataset.enrolled = 'true';
+  bp1Node.title = ephemeralKeys.address;
   updateShieldedBalanceDisplay();
+  refreshRequestUri();
   syncWalletControls();
 }
 
@@ -771,9 +989,8 @@ function enrollFreshWallet(): void {
   const seed = new Uint8Array(new ArrayBuffer(32));
   crypto.getRandomValues(seed);
   installIdentity(seed);
-  setFeedback('prove-feedback', 'Ephemeral bp1 identity created in device memory. Export the encrypted envelope to preserve notes across reloads.', 'ok');
+  setFeedback('prove-feedback', 'Stealth bp1 identity created in memory. Export an encrypted backup envelope to keep notes across reloads.', 'ok');
 }
-
 btn('btn-enroll').addEventListener('click', enrollFreshWallet);
 
 btn('btn-env-export').addEventListener('click', (): void => {
@@ -813,7 +1030,7 @@ btn('btn-env-import').addEventListener('click', (): void => {
       copy.set(plain);
       installIdentity(copy);
       textareaEl('env-json').value = '';
-      setFeedback('env-feedback', 'Identity restored into device memory. Click Rescan to discover shielded notes.', 'ok');
+      setFeedback('env-feedback', 'Identity restored into memory. Click Rescan to check shielded notes.', 'ok');
       setStatus('Restored bp1 identity from encrypted envelope locally (0 network calls).', 'ok');
     } catch {
       setFeedback('env-feedback', 'Wrong passphrase or damaged envelope. No identity changed.', 'error');
@@ -890,9 +1107,9 @@ async function runLocalGroth16Prove(): Promise<void> {
       });
       valueWei = p.token === ZERO ? DEPOSIT_WEI : 0n;
     } else {
-      if (liveHistory === null) throw new Error('Scan live BSC97 pool via Nym first before building a spend/exit proof.');
+      if (liveHistory === null) throw new Error('Connect Nym & scan the live BSC97 pool first before proving a spend or exit.');
       const recipient = inputEl('action-recipient').value.trim();
-      const parsedAmount = parseTbnbDecimal(inputEl('action-amount').value);
+      const parsedAmount = parseDecimalAmount(inputEl('action-amount').value);
       build = privateWallet.build(liveHistory, { recipient, ...parsedAmount }, action, p.pool, 0n, CHAIN_ID, p.token);
       valueWei = 0n;
     }
@@ -942,11 +1159,223 @@ btn('btn-prove').addEventListener('click', (): void => {
   void runLocalGroth16Prove().catch((): void => {});
 });
 
-// 1-Click 60-Second Zero-tBNB Judge Audit: runs all 5 verification pillars in sequence!
+// ─── Interactive Anonymous Agent-to-Agent (A2A) Private P2P Playground ────────
+interface AgentDemoState {
+  assetSymbol: AgentAssetSymbol;
+  buyer: AgentStealthWallet;
+  seller: AgentStealthWallet;
+  history: ProductionHistory;
+  invoice: TacitPayInvoice | null;
+  invoiceUri: string;
+  receipt: PrivatePaymentReceipt | null;
+  settledHistory: ProductionHistory | null;
+  verified: boolean;
+}
+let agentState: AgentDemoState | null = null;
+const agentCore = new ProductionTacitCore();
+
+function initAgentPlayground(assetSymbol?: AgentAssetSymbol): void {
+  const sym: AgentAssetSymbol = assetSymbol ?? (selectEl('agent-asset-select').value === 'tBNB' ? 'tBNB' : 'tUSD');
+  const buyer = createAgentWallet();
+  const seller = createAgentWallet();
+  const initialBal = sym === 'tUSD' ? 25n * 10n ** 18n : 1_000_000_000_000_000n;
+  const { history } = createDemoAgentPoolState(buyer, initialBal, sym);
+  agentState = {
+    assetSymbol: sym,
+    buyer,
+    seller,
+    history,
+    invoice: null,
+    invoiceUri: '',
+    receipt: null,
+    settledHistory: null,
+    verified: false,
+  };
+  el('agent-buyer-bp1').textContent = buyer.address;
+  el('agent-buyer-bp1').title = buyer.address;
+  el('agent-seller-bp1').textContent = seller.address;
+  el('agent-seller-bp1').title = seller.address;
+  el('agent-buyer-bal').textContent = formatUnits(buyer.scanInbox(history, sym).balanceWei, sym);
+  el('agent-seller-bal').textContent = formatUnits(0n, sym);
+  inputEl('agent-inv-amount').value = sym === 'tUSD' ? '5' : '0.0003';
+  inputEl('agent-uri-out').value = '';
+  el('agent-receipt-json').textContent = 'Awaiting Agent A private settlement…';
+  el('agent-gate-banner').dataset.unlocked = 'false';
+  el('agent-gate-title').textContent = 'HTTP 402 · Payment Required';
+  el('agent-gate-detail').textContent = 'Issue a stealth invoice, settle via Groth16, and verify the receipt to unlock Agent B\'s paid resource.';
+  btn('btn-agent-copy-uri').disabled = true;
+  btn('btn-agent-pay').disabled = true;
+  btn('btn-agent-verify').disabled = true;
+  btn('btn-agent-copy-receipt').disabled = true;
+  setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', null);
+  setFeedback('agent-feedback', `Initialized fresh bp1 stealth agents (${sym} pool, zero 0x wallets).`, 'ok');
+}
+initAgentPlayground('tUSD');
+
+selectEl('agent-asset-select').addEventListener('change', () => {
+  initAgentPlayground(selectEl('agent-asset-select').value === 'tBNB' ? 'tBNB' : 'tUSD');
+});
+btn('btn-agent-reset').addEventListener('click', () => {
+  initAgentPlayground();
+});
+
+function runAgentStep1Invoice(): void {
+  if (agentState === null) initAgentPlayground();
+  if (agentState === null) return;
+  try {
+    const amount = inputEl('agent-inv-amount').value.trim();
+    const memo = inputEl('agent-inv-memo').value.trim() || 'llm-inference-job-42';
+    const { invoice, uri } = agentState.seller.createInvoice({
+      assetSymbol: agentState.assetSymbol,
+      amount,
+      memo,
+    });
+    agentState.invoice = invoice;
+    agentState.invoiceUri = uri;
+    agentState.receipt = null;
+    agentState.settledHistory = null;
+    agentState.verified = false;
+    inputEl('agent-uri-out').value = uri;
+    btn('btn-agent-copy-uri').disabled = false;
+    btn('btn-agent-pay').disabled = false;
+    btn('btn-agent-verify').disabled = true;
+    btn('btn-agent-copy-receipt').disabled = true;
+    el('agent-receipt-json').textContent = 'Invoice issued. Ready for Agent A to generate Groth16 bp1 → bp1 proof…';
+    setFeedback('agent-feedback', `Step 1 complete: Agent B issued stealth invoice ${invoice.invoiceId} for ${invoice.amount} ${invoice.assetSymbol} (0x-free).`, 'ok');
+  } catch (err) {
+    setFeedback('agent-feedback', `Invoice error: ${err instanceof Error ? err.message : 'INVALID_INVOICE'}`, 'error');
+    throw err;
+  }
+}
+
+async function runAgentStep2Pay(): Promise<void> {
+  if (agentState === null || agentState.invoice === null) {
+    throw new Error('Issue an invoice from Agent B first.');
+  }
+  const payBtn = btn('btn-agent-pay');
+  payBtn.disabled = true;
+  const t0 = performance.now();
+  setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', 10);
+  setFeedback('agent-feedback', 'Step 2: Agent A sealing 65B ECDH note + computing real Groth16 BN254 bp1 → bp1 proof…', 'busy');
+  try {
+    const parsed = parseTacitPayUri(agentState.invoiceUri);
+    const capWei = agentState.assetSymbol === 'tUSD' ? 10n * 10n ** 18n : 1_000_000_000_000_000n;
+    if (BigInt(parsed.amountWei) > capWei) {
+      throw new Error(`Policy guard rejected invoice: ${parsed.amount} ${parsed.assetSymbol} exceeds autonomous cap.`);
+    }
+    const { build, receipt } = agentState.buyer.preparePrivatePayment({
+      history: agentState.history,
+      invoice: parsed,
+    });
+    const proof = await agentCore.prove(
+      build.request,
+      async (): Promise<boolean> => true,
+      (stage, detail): void => {
+        if (stage === 'loading' && detail?.loaded !== undefined && detail.total !== undefined && detail.total > 0) {
+          setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', Math.min(70, (detail.loaded / detail.total) * 70));
+        } else if (stage === 'authenticated') {
+          setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', 78);
+        } else if (stage === 'proving') {
+          setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', 92);
+        }
+      },
+      agentState.history,
+    );
+    const settled = applySettledPaymentToHistory(agentState.history, build, proof.publicSignals);
+    const ms = Math.round(performance.now() - t0);
+    agentState.receipt = receipt;
+    agentState.settledHistory = settled;
+    agentState.history = settled;
+
+    const buyerBal = agentState.buyer.scanInbox(settled, agentState.assetSymbol).balanceWei;
+    el('agent-buyer-bal').textContent = formatUnits(buyerBal, agentState.assetSymbol);
+    el('agent-receipt-json').textContent = JSON.stringify({
+      schema: receipt.schema,
+      invoiceId: receipt.invoiceId,
+      assetSymbol: receipt.assetSymbol,
+      amountWei: receipt.amountWei,
+      to: receipt.to.slice(0, 18) + '…',
+      leafIndex: receipt.leafIndex,
+      leaf: receipt.leaf.slice(0, 18) + '…',
+      memoBytes: (receipt.memo.length - 2) / 2,
+      groth16VerifiedMs: ms,
+    }, null, 2);
+
+    btn('btn-agent-copy-receipt').disabled = false;
+    btn('btn-agent-verify').disabled = false;
+    setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', null);
+    setFeedback('agent-feedback', `Step 2 complete in ${ms} ms: Groth16 BN254 bp1 → bp1 verified locally, encrypted change returned to Agent A, receipt emitted.`, 'ok');
+    setStatus(`Agent A privately paid Agent B (${parsed.amount} ${parsed.assetSymbol}) with real Groth16 BN254 proof in ${ms} ms.`, 'ok');
+  } catch (err) {
+    setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', null);
+    setFeedback('agent-feedback', `Agent A payment blocked: ${err instanceof Error ? err.message : 'PAY_FAILED'}`, 'error');
+    payBtn.disabled = false;
+    throw err;
+  }
+}
+
+function runAgentStep3Verify(): void {
+  if (agentState === null || agentState.receipt === null || agentState.settledHistory === null) {
+    throw new Error('Settle the invoice from Agent A first.');
+  }
+  const check = verifyPrivateReceipt(agentState.receipt, agentState.settledHistory);
+  const opened = agentState.seller.openIncomingReceipt(agentState.receipt);
+  const sellerInbox = agentState.seller.scanInbox(agentState.settledHistory, agentState.assetSymbol);
+  if (!check.valid || !opened.owned) {
+    throw new Error(`Receipt verification failed: ${check.reason ?? 'NOT_OWNED'}`);
+  }
+  agentState.verified = true;
+  el('agent-seller-bal').textContent = formatUnits(sellerInbox.balanceWei, agentState.assetSymbol);
+  el('agent-gate-banner').dataset.unlocked = 'true';
+  el('agent-gate-title').textContent = `HTTP 200 · PAID (${formatUnits(BigInt(check.verifiedAmountWei ?? '0'), agentState.assetSymbol)}) · UNLOCKED`;
+  el('agent-gate-detail').textContent = `Stateless verifyPayment() & Seller view-key openNote() both matched canonical leaf #${agentState.receipt.leafIndex}. Sender identity remains mathematically hidden.`;
+  btn('btn-agent-verify').disabled = true;
+  setFeedback('agent-feedback', `Step 3 complete: Agent B verified receipt & decrypted ${formatUnits(sellerInbox.balanceWei, agentState.assetSymbol)} (${sellerInbox.unspentNotes} unspent note). Resource unlocked!`, 'ok');
+  setStatus(`Agent B verified anonymous P2P payment (${formatUnits(sellerInbox.balanceWei, agentState.assetSymbol)}) and unlocked paid API resource.`, 'ok');
+}
+
+btn('btn-agent-invoice').addEventListener('click', () => {
+  try { runAgentStep1Invoice(); } catch { /* feedback shown */ }
+});
+btn('btn-agent-pay').addEventListener('click', () => {
+  void runAgentStep2Pay().catch(() => {});
+});
+btn('btn-agent-verify').addEventListener('click', () => {
+  try { runAgentStep3Verify(); } catch (err) {
+    setFeedback('agent-feedback', `Verification error: ${err instanceof Error ? err.message : 'VERIFY_FAILED'}`, 'error');
+  }
+});
+btn('btn-agent-copy-uri').addEventListener('click', () => {
+  void copyTextWithFeedback(btn('btn-agent-copy-uri'), agentState?.invoiceUri ?? '');
+});
+btn('btn-agent-copy-receipt').addEventListener('click', () => {
+  if (agentState?.receipt) {
+    void copyTextWithFeedback(btn('btn-agent-copy-receipt'), JSON.stringify(agentState.receipt, null, 2));
+  }
+});
+btn('btn-agent-run-all').addEventListener('click', () => {
+  void (async (): Promise<void> => {
+    const runAllBtn = btn('btn-agent-run-all');
+    runAllBtn.disabled = true;
+    try {
+      if (agentState === null || agentState.verified) initAgentPlayground();
+      runAgentStep1Invoice();
+      await runAgentStep2Pay();
+      runAgentStep3Verify();
+    } catch {
+      /* feedback already rendered */
+    } finally {
+      runAllBtn.disabled = false;
+    }
+  })();
+});
+
+// ─── 1-Click 60-Second Zero-tBNB Judge Audit ──────────────────────────────────
 btn('btn-judge-audit').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
     const auditBtn = btn('btn-judge-audit');
     auditBtn.disabled = true;
+    switchMode('audit');
     const t0 = performance.now();
     try {
       setAuditStep('step-nym', 'busy', '[1] Nym 3-Hop');
@@ -974,6 +1403,7 @@ btn('btn-judge-audit').addEventListener('click', (): void => {
       setAuditStep('step-zk', 'busy', '[5] Groth16 Proof');
       if (ephemeralKeys === null) enrollFreshWallet();
       selectEl('wallet-action').value = 'deposit';
+      syncActionModeUi();
       await runLocalGroth16Prove();
       setAuditStep('step-zk', 'ok', '[5] Groth16 Proof');
 
@@ -989,6 +1419,7 @@ btn('btn-judge-audit').addEventListener('click', (): void => {
   })();
 });
 
+// ─── Optional Offline Sign & Nym Broadcast ────────────────────────────────────
 btn('btn-broadcast').addEventListener('click', (): void => {
   void (async (): Promise<void> => {
     const p = activeProfile();
@@ -996,7 +1427,7 @@ btn('btn-broadcast').addEventListener('click', (): void => {
     const rawKey = keyField.value.trim();
     keyField.value = '';
     if (preparedTx === null || liveHistory === null) {
-      setFeedback('broadcast-feedback', 'Scan live BSC97 pool via Nym and generate a Groth16 proof first.', 'error');
+      setFeedback('broadcast-feedback', 'Connect Nym to scan live BSC97 pool and generate a Groth16 proof first.', 'error');
       return;
     }
     const castBtn = btn('btn-broadcast');
@@ -1064,6 +1495,7 @@ syncWalletControls();
 
 window.addEventListener('pagehide', (): void => {
   core.cancel();
+  agentCore.cancel();
   if (identitySeed !== null) identitySeed.fill(0);
   if (nymTransport !== null) void nymTransport.disconnect();
 });

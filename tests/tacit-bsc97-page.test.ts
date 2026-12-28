@@ -13,6 +13,7 @@ test('bsc97 flagship page (and identical index.html) enforces 9-vector guard, no
   assert.match(html, /name="referrer" content="no-referrer"/);
   assert.match(html, /src="\/src\/bsc97\/app\.ts"/);
   for (const id of ['aud-rpc', 'aud-echo', 'aud-gw', 'aud-wss', 'aud-other', 'btn-scan-pool', 'btn-judge-audit',
+    'mode-btn-wallet', 'mode-btn-agent', 'mode-btn-audit', 'btn-agent-run-all', 'btn-agent-invoice', 'btn-agent-pay', 'btn-agent-verify',
     'btn-asset-tbnb', 'btn-asset-tusd', 'btn-bypass-check', 'm-guard-wt', 'm-guard-worker', 'm-guard-iframe',
     'btn-prove', 'btn-broadcast', 'btn-live-3flow', 'btn-env-export', 'btn-env-import', 'wallet-action', 'rpc-select']) {
     assert.ok(html.includes(`id="${id}"`), `bsc97.html missing #${id}`);
@@ -83,12 +84,18 @@ test('committed contracts/ and reports/ contain verified BSC97 sources and synch
   const bypass = JSON.parse(readFileSync(new URL(`../reports/${manifest.bypass}`, import.meta.url), 'utf8'));
   const egress = JSON.parse(readFileSync(new URL(`../reports/${manifest.egress}`, import.meta.url), 'utf8'));
   const airlock = JSON.parse(readFileSync(new URL(`../reports/${manifest.airlock}`, import.meta.url), 'utf8'));
+  const agentP2pLive = JSON.parse(readFileSync(new URL(`../reports/${manifest.agentP2pLive}`, import.meta.url), 'utf8'));
 
   assert.equal(e2e.chainId, 97);
   assert.equal(e2e.browserDirectRpcAttempts, 0);
   assert.equal(bep20.chainId, 97);
   assert.equal(bep20.browserDirectRpcAttempts, 0);
   assert.equal(bep20.gaslessRelayerProof.freshRecipientNativeTbnbWei, '0');
+  assert.equal(agentP2pLive.chainId, 97);
+  assert.equal(agentP2pLive.browserDirectRpcAttempts, 0);
+  assert.ok(agentP2pLive.auditedWorkerTargets >= 1);
+  assert.equal(agentP2pLive.cryptographicProof.statelessVerifyPaymentPassed, true);
+  assert.equal(agentP2pLive.cryptographicProof.sellerViewKeyOpenPassed, true);
   assert.equal(bench.plannedExecutions, 88);
   assert.equal(bench.nymDirectRpcAttempts, 0);
   assert.equal(bench.nymDirectEchoAttempts, 0);

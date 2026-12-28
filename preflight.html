@@ -6,50 +6,46 @@
     <meta name="referrer" content="no-referrer">
     <title>Tacit × Nym — Direct vs Nym Preflight Lab</title>
     <meta name="description" content="Labeled clearnet baseline vs Nym mixnet transport preflight on BSC Testnet (chain 97).">
-    <meta name="theme-color" content="#070a0e">
+    <meta name="theme-color" content="#090c10">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   </head>
   <body>
     <main>
       <header>
-        <span class="mark">tacit × nym</span>
-        <span class="tag">DIRECT VS NYM LAB · CHAIN:97</span>
+        <a class="mark" href="/">Tacit × Nym</a>
+        <span class="tag">Direct vs Nym Lab · Chain 97</span>
       </header>
       <section class="hero-band">
         <div class="hero-copy">
-          <pre class="ascii-logo" aria-hidden="true">+-----------------------------------------+
-| TACIT  x  NYM  //  BSC97 MIXNET LAB     |
-| 3-HOP SPHINX · COVER + POISSON · 0x61   |
-+-----------------------------------------+</pre>
-          <h1>Direct vs Nym preflight.</h1>
-          <p class="intro">Explicit clearnet diagnostic baseline for side-by-side comparison against the zero-leak protected console at <code>/</code>.</p>
+          <h1>Direct vs Nym Preflight</h1>
+          <p class="intro">Explicit clearnet diagnostic baseline for side-by-side latency and exit-IP comparison against the fail-closed zero-leak wallet at <code>/</code>.</p>
           <div class="hero-cta-row">
-            <a class="cta-link" href="/">▶ Open Shielded Console</a>
+            <a class="cta-link" href="/">Open Shielded Wallet</a>
             <button id="run">Run Preflight</button>
           </div>
-          <p id="status" role="status">Baseline diagnostic only (no HTTP CSP on this page). Protected zero-leak client: /.</p>
+          <p id="status" role="status">Baseline diagnostic only (no HTTP CSP on this page). Protected zero-leak app: <code>/</code>.</p>
         </div>
-        <div class="hero-ascii" id="hero-ascii" role="img" aria-label="Animated ASCII Sphinx packet waves traversing Nym 3-hop mixnet to BSC Testnet 0x61"></div>
+        <div class="hero-ascii" id="hero-ascii" role="img" aria-label="Animated Sphinx packet waves traversing Nym 3-hop mixnet to BSC Testnet 0x61"></div>
       </section>
       <div class="grid">
         <article>
-          <h2>Shielded Pool</h2>
-          <p>BSC97 TacitEvmPool (tBNB + BEP-20 tUSD) over Nym, 9-vector guard, Multicall3, Groth16 prover.</p>
-          <a href="/">/ (Protected Console)</a>
+          <h2>Shielded Wallet &amp; Agent P2P</h2>
+          <p>BSC97 TacitEvmPool (tBNB + BEP-20 tUSD) over Nym, 9-vector guard, Multicall3, Groth16 prover, and anonymous A2A payments.</p>
+          <a href="/">Open Protected App</a>
         </article>
         <article>
           <h2>HTTP CSP Control</h2>
           <p>JS guard omitted. Proves HTTP CSP alone blocks clearnet HTTPS RPC &amp; Echo.</p>
-          <a href="/bypass-control.html">/bypass-control.html</a>
+          <a href="/bypass-control.html">Open HTTP CSP Lab</a>
         </article>
         <article>
           <h2>Local Anvil Gate</h2>
-          <p>Loopback chain1337 sandbox wallet (<code>npm run local:serve</code>).</p>
-          <a href="/protected.html">/protected.html</a>
+          <p>Loopback chain 1337 sandbox wallet (<code>npm run local:serve</code>).</p>
+          <a href="/protected.html">Open Local Sandbox</a>
         </article>
       </div>
       <pre id="result" hidden></pre>
-      <footer>DIAGNOSTIC BASELINE ONLY · NEVER USED AS FALLBACK FOR <code>/</code> OR <code>/bsc97.html</code></footer>
+      <footer>Diagnostic baseline only · Never used as a fallback for <code>/</code> or <code>/bsc97.html</code></footer>
     </main>
     <script type="module" src="/src/app.ts"></script>
   </body>

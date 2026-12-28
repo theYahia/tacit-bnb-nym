@@ -27,10 +27,15 @@ npm run build
 npm run prod:serve -- --compress
 ```
 
-Open **`http://127.0.0.1:4180/`** (or `/bsc97.html` — identical flagship console) with **DevTools → Network** open:
+Open **`http://127.0.0.1:4180/`** (or `/bsc97.html` — identical flagship dark-fintech app with **3 focused modes**: **`Wallet`** · **`Agent P2P`** · **`Security Audit`**) with **DevTools → Network** open:
 
-1. **Zero-tBNB 1-Click 60-Second Judge Audit:**
-   - Click **`▶ Run 60s Judge Audit`** — automatically runs all 5 live verification steps with **0 tBNB required**:
+1. **Mode 1 — `Wallet` (Effortless Shielded Wallet, 0 tBNB required to prove):**
+   - Toggle between **`tBNB`** (`0x1ec65568…baf3`) and **`tUSD BEP-20`** (`0x4486e029…1f84`) in the slim privacy bar.
+   - Open a local `bp1…` stealth wallet, copy your private address or generate a shareable `tacit://pay` invoice URI, export/restore an encrypted PBKDF2 + AES-GCM backup envelope, switch **`Deposit` / `Private Send` / `Gasless Exit`** (with automatic `tacit://pay` URI paste parsing), and click **`Generate Groth16 Proof Locally`** (runs in isolated worker with 0 tBNB).
+2. **Mode 2 — `Agent P2P` (Anonymous Agent-to-Agent Private Payments, 0 tBNB required):**
+   - Click **`Run Full A2A Settlement`** (or step through `1. Issue Invoice` → `2. Pay Privately (Groth16)` → `3. Verify & Unlock`): Agent B issues a `0x`-free `tacit://pay` stealth invoice for `5 tUSD`, Agent A generates a real client-side Groth16 BN254 `bp1 → bp1` spend proof + `tacit-receipt/1` receipt, and Agent B verifies the receipt via both stateless `verifyPayment()` and view-key `openNote()` to flip its resource gate from `HTTP 402` → **`HTTP 200 · PAID · UNLOCKED`**!
+3. **Mode 3 — `Security Audit` & Zero-tBNB 1-Click 60-Second Judge Audit:**
+   - Click **`60s Judge Audit`** in the topbar at any time — switches cleanly to `Security Audit` and automatically runs all 5 live verification steps with **0 tBNB required**:
      1. Connects `@nymproject/mix-fetch` 3-hop mixnet (lazy loaded on demand).
      2. Executes a live **Multicall3 (`0xcA11…CA11`)** 5-in-1 pool snapshot + canonical Merkle verify against BSC Testnet (`0x61`).
      3. Runs the **9-Vector Bypass Guard** (`fetch`, `XHR`, `sendBeacon`, `EventSource`, topology-bound `WebSocket`, `RTCPeerConnection`, `WebTransport`, `Worker`/`SharedWorker`/`ServiceWorker`, `iframe`).
@@ -66,20 +71,14 @@ cast block-number --rpc-url http://127.0.0.1:8545    # -> live BSC97 block
 curl -s http://127.0.0.1:8545/health                 # -> auditedWorkerTargets: 1, directRpcLeaks: 0
 ```
 
-### AI Agent MCP Server (Stdio JSON-RPC `2024-11-05`)
+### AI Agent MCP Server (Stdio JSON-RPC `2024-11-05`) & Autonomous 2-Agent P2P CLI
 
-Exposes 5 fail-closed tools (`nym_bsc_evaluate_policy`, `nym_bsc_pool_checkpoint`, `nym_bsc_build_multicall3`, `nym_bsc_prove_shielded_action`, `nym_bsc_egress_boundaries`):
-
-```bash
-npm run agent:mcp
-```
-
-### Autonomous Shielded Payout Agent (CLI)
-
-Monitors the live BSC97 `TacitEvmPool` via Nym (`auditedWorkerTargets: 1`, `0` Node external sockets, `0` direct browser RPC), verifies canonical Merkle root, and builds + verifies a real Groth16 proof locally:
+Exposes **9 fail-closed tools** (`nym_agent_create_identity`, `nym_agent_create_invoice`, `nym_agent_pay_private`, `nym_agent_verify_receipt`, `nym_bsc_evaluate_policy`, `nym_bsc_pool_checkpoint`, `nym_bsc_build_multicall3`, `nym_bsc_prove_shielded_action`, `nym_bsc_egress_boundaries`):
 
 ```bash
-npm run agent:demo
+npm run agent:mcp   # stdio MCP server (9 tools for AI agents)
+npm run agent:p2p   # live 2-Agent anonymous P2P settlement via Nym + Groth16 + CDP worker audit
+npm run agent:demo  # autonomous shielded payout policy agent
 ```
 
 ### Reusable EIP-1193 Nym BNB Provider (`viem` / `ethers`)

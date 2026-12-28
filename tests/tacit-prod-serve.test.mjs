@@ -56,25 +56,31 @@ test('local production server with Brotli/gzip compression passes CSP, 6-vector 
       }
     });
 
-    // 1. / and /bsc97.html HTTP CSP + X-DNS-Prefetch-Control + 9-vector bypass + envelope + Groth16 proving
+    // 1. / and /bsc97.html HTTP CSP + X-DNS-Prefetch-Control + 3-mode UX (Wallet / Agent P2P / Security Audit)
     const rootResp = await page.goto(`${prod.origin}/`, { waitUntil: 'load' });
     assert.equal(await rootResp?.headerValue('content-security-policy'), PROTECTED_CSP);
     assert.equal(await rootResp?.headerValue('x-dns-prefetch-control'), 'off');
     const bscResp = await page.goto(`${prod.origin}/bsc97.html`, { waitUntil: 'load' });
     assert.equal(await bscResp?.headerValue('content-security-policy'), PROTECTED_CSP);
     assert.equal(await bscResp?.headerValue('x-dns-prefetch-control'), 'off');
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'desktop overflow on /bsc97.html');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'desktop overflow on Wallet mode');
 
+    // Mode 3 (Security Audit): 9-vector clearnet bypass check
+    await page.click('#mode-btn-audit');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'desktop overflow on Security Audit mode');
     await page.click('#btn-bypass-check');
     await page.waitForFunction(() => document.getElementById('m-guard-iframe')?.getAttribute('data-ok') === 'true');
     for (const id of ['m-guard-fetch', 'm-guard-xhr', 'm-guard-beacon', 'm-guard-sse', 'm-guard-ws', 'm-guard-webrtc', 'm-guard-wt', 'm-guard-worker', 'm-guard-iframe']) {
       assert.equal(await page.locator(`#${id}`).textContent(), 'BLOCKED', `${id} must be BLOCKED`);
     }
 
-    // Encrypted bp1 envelope export & restore
+    // Mode 1 (Wallet): Encrypted bp1 envelope export/restore + Request URI + compressed Groth16 proving
+    await page.click('#mode-btn-wallet');
     await page.click('#btn-enroll');
     const bp1Before = (await page.locator('#m-bp1').textContent())?.trim() ?? '';
     assert.match(bp1Before, /^bp1[023456789acdefghjklmnpqrstuvwxyz]{100,220}$/);
+    await page.click('#btn-req-uri-toggle');
+    assert.ok((await page.locator('#req-uri-output').inputValue()).startsWith('tacit://pay?'));
     await page.locator('#envelope-drawer summary').click();
     await page.fill('#env-passphrase', 'correct-horse-battery-97');
     await page.click('#btn-env-export');
@@ -98,9 +104,24 @@ test('local production server with Brotli/gzip compression passes CSP, 6-vector 
     );
     assert.equal(compressedWasmObserved, true, 'transact.wasm must be served compressed (br/gzip) to prove CDN fix');
 
-    // Mobile viewport check (390x844)
+    // Mode 2 (Agent P2P): Anonymous Agent A -> Agent B Groth16 BN254 settlement + verifyPayment unlock!
+    await page.click('#mode-btn-agent');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'desktop overflow on Agent P2P mode');
+    await page.click('#btn-agent-run-all');
+    await page.waitForFunction(
+      () => document.getElementById('agent-gate-banner')?.getAttribute('data-unlocked') === 'true',
+      undefined,
+      { timeout: 120_000 },
+    );
+    assert.equal((await page.locator('#agent-seller-bal').textContent())?.trim(), '5.000000 tUSD');
+    assert.equal((await page.locator('#agent-buyer-bal').textContent())?.trim(), '20.000000 tUSD');
+
+    // Mobile viewport check (390x844) across all 3 modes
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'mobile overflow on /bsc97.html');
+    for (const modeBtn of ['#mode-btn-wallet', '#mode-btn-agent', '#mode-btn-audit']) {
+      await page.click(modeBtn);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `mobile overflow on ${modeBtn}`);
+    }
     await page.setViewportSize({ width: 1280, height: 900 });
 
     // 2. /bypass-control.html: JS guard MUST be absent (fetch writable), HTTP CSP blocks direct fetch

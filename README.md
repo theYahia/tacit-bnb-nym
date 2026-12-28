@@ -10,9 +10,9 @@
 > **Why this matters:** Even a zero-knowledge privacy pool leaks your IP address, timing, and deposit↔withdraw correlation straight to the RPC provider unless network traffic travels through a mixnet—and fresh exit addresses still leak your identity when you fund them with gas. **Tacit × Nym** solves **all three layers**:
 > 1. **Network-Layer Privacy (Nym 3-Hop Mixnet):** Routes **100% of BNB Smart Chain (chain 97) & opBNB (chain 5611) JSON-RPC reads and signed tx broadcasts through `@nymproject/mix-fetch` v3.1.2** (cover traffic + Poisson timing ON) under a **non-writable 9-vector JS guard + strict HTTP CSP + page/worker CDP + OS-level airlock proof**.
 > 2. **On-Chain Privacy (Groth16 BN254 Poseidon Pools):** **4 Sourcify Exact-Match verified contracts** on BSC Testnet supporting shielded deposits, private transfers with encrypted change, and unlinkable exits for both **native `tBNB`** and **BEP-20 `tUSD`**—including a **live gasless relayer exit delivering `29 tUSD` to a fresh `0 tBNB` address** (`1 tUSD` ZK-bound relayer fee).
-> 3. **Universal Wallet, App & Agent Tooling:** Flagship `/` Console with **1-Click 60-Second Judge Audit** (0 tBNB required), **Multicall3 batching (`2.96×` faster over Nym)**, drop-in **EIP-1193 Nym BNB Provider**, fail-closed **Local Nym JSON-RPC Proxy** (verified live with Foundry `cast`), **MCP Server** for AI agents, and **Autonomous Shielded Payout Agent**.
+> 3. **Universal Wallet, App & Anonymous Agent P2P Payments:** Modern 3-mode dark-fintech app at `/` (**`Wallet`** · **`Agent P2P`** · **`Security Audit`**) with **1-Click 60-Second Judge Audit** (0 tBNB), interactive **Anonymous Agent-to-Agent (`bp1 → bp1`) P2P Settlement + stateless `verifyPayment` receipts** (live on-chain tx [`0x06bf…181e`](https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e)), **Multicall3 batching (`2.96×` faster over Nym)**, drop-in **EIP-1193 Nym BNB Provider**, fail-closed **Local Nym JSON-RPC Proxy** (`cast` verified), and a **9-tool MCP Server** for AI agents.
 
-- **Full Nym Routing Report (`NYM-01`..`NYM-07` + 88-run 4-flow benchmark + OS airlock + 12 live txs):** [`ROUTING-REPORT.md`](./ROUTING-REPORT.md)
+- **Full Nym Routing Report (`NYM-01`..`NYM-07` + 88-run 4-flow benchmark + OS airlock + 14 live txs):** [`ROUTING-REPORT.md`](./ROUTING-REPORT.md)
 - **User & Judge Quick-Run Guide:** [`USER-GUIDE.md`](./USER-GUIDE.md)
 - **CI-Verified Redacted Live JSON Receipts:** [`reports/manifest.json`](./reports/manifest.json) · [`reports/`](./reports/)
 - **Verified Solidity Contracts & Foundry Tests:** [`contracts/`](./contracts/) (`TacitEvmPool.sol`, `TransactVerifier.sol`, `MockBep20.sol`, `TacitEvmPool.t.sol`)
@@ -26,7 +26,7 @@
 |---|---|---|
 | **Wallet** | **Flagship Shielded Console** (`/` & `/bsc97.html`) + **Local Anvil Sandbox** (`/protected.html`) + **Local Nym RPC Proxy** (`npm run proxy:nym`) | Toggle live **tBNB** and **BEP-20 `tUSD`** pools, device-memory `bp1…` identity, PBKDF2 (600k) + AES-256-GCM encrypted backup envelope, Multicall3 live scan, Deposit / Private Send / Public & Gasless Exit, offline EIP-155 signing (key buffer zeroed), `0` MetaMask RPC leaks—OR point any external wallet/CLI (`cast`, Foundry, MetaMask Custom RPC) to `http://127.0.0.1:8545`! |
 | **App + SDK** | **1-Click 60s Judge Audit** (`/`) + **EIP-1193 Nym BNB Provider** (`src/sdk/nym-bnb-provider.ts`) + **Multicall3 Encoder** (`src/bnb/multicall3.ts`) | Drop-in `viem` / `ethers` EIP-1193 provider with **BSC Testnet (`0x61`) dual-RPC failover + opBNB Testnet (`0x15eb`)** strictly through Nym (never double-initializes WASM singleton), live Canvas2D ASCII mixnet topology, live `PerformanceObserver` + WSS gateway + RPC telemetry, pure HTTP CSP control (`/bypass-control.html`), and `/preflight.html` clearnet baseline. |
-| **Autonomous Agents** | **Shielded Payout Agent** (`npm run agent:demo`) + **AI Agent MCP Server** (`npm run agent:mcp`) | Headless agent monitors `TacitEvmPool` via Nym (`auditedWorkerTargets: 1`, `0` Node external sockets, `0` direct browser RPC), enforces policy caps, proves & verifies real Groth16 BN254 locally; zero-dep stdio **Model Context Protocol (MCP)** server exposes 5 fail-closed BNB+Nym privacy tools to any LLM agent. |
+| **Autonomous Agents (A2A Private P2P)** | **Anonymous Agent P2P SDK** (`src/sdk/tacit-agent-pay.ts`) + **Browser A2A Playground** (`/`) + **9-Tool MCP Server** (`npm run agent:mcp`) + **CLI 2-Agent Runner** (`npm run agent:p2p`) + **Payout Agent** (`npm run agent:demo`) | Autonomous AI agents issue `0x`-free `tacit://pay` stealth invoices, pay each other privately (`bp1 → bp1`) over Nym mixnet with real Groth16 BN254 proofs, and verify stateless cryptographic `tacit-receipt/1` (`verifyPayment`) proofs to unlock paid tools (`HTTP 402 → HTTP 200`) with `auditedWorkerTargets: 1` and `0` direct RPC/Node sockets. Live BSC97 on-chain proof: [`0x06bf…181e`](https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e). |
 
 ---
 
@@ -49,7 +49,7 @@
 
 ---
 
-## Live Proof on BSC Testnet (Chain 97) — 12 Txs Broadcast 100% via Nym Mixnet (`0` Direct Leaks)
+## Live Proof on BSC Testnet (Chain 97) — 14 Txs Broadcast 100% via Nym Mixnet (`0` Direct Leaks)
 
 ### 4 Sourcify Exact-Match Verified Contracts
 
@@ -66,6 +66,8 @@
   Deposit `0.001 tBNB` ([`0x4d3e…460f`](https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f)) → Private Send `0.0003 tBNB` + `0.0007` change ([`0x1485…21fe`](https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe)) → Public Exit `0.0003 tBNB` to fresh `0x1eb6…9fd4` ([`0x3fba…0139`](https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139)).
 - **BEP-20 `tUSD` + Gasless Relayer Exit (`reports/bsc97-bep20-relayer-e2e-2026-12-28.json`, 7 txs):**
   Deposit `100 tUSD` ([`0xf2c0…efa5`](https://testnet.bscscan.com/tx/0xf2c071c20556b00837348cad2ea73f33222136cbcb4d22935e4d0d846b69efa5)) → Private Send `30 tUSD` + `70` change ([`0x18b2…a38f`](https://testnet.bscscan.com/tx/0x18b2eae67fea4d1cbaaafe82cd38deb89116bf21efe4a1fba9835dc570d0a38f)) → **Gasless Relayer Exit** ([`0x1948…ec8b`](https://testnet.bscscan.com/tx/0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b)): delivers **`29 tUSD` to fresh `0 tBNB` recipient `0xfff3…b43a`** + **`1 tUSD` ZK-bound fee** to relayer `0x5471…7c17`!
+- **Anonymous Agent-to-Agent (A2A) Private P2P Payment (`reports/bsc97-agent-p2p-live-2026-12-28.json`, 2 txs, `auditedWorkerTargets: 1`):**
+  Agent A Buyer Deposit `25 tUSD` ([`0xc02a…ddc0`](https://testnet.bscscan.com/tx/0xc02a9b89d2dd84f58601724c7c8ac7dfca9b680d1c87c359acf31e97bf7cddc0)) → **Agent A → Agent B Anonymous `bp1 → bp1` P2P Payment** ([`0x06bf…181e`](https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e)): settles **`5 tUSD` to Agent B's `bp1…` stealth ID** (`20 tUSD` private change back to Agent A, zero `0x` agent wallet exposed), cryptographically verified on the confirmed on-chain event via both stateless `verifyPayment()` and Agent B's view-key `openNote()`!
 
 ---
 
@@ -150,9 +152,10 @@ npm run build
 npm run prod:serve -- --compress
 # Open http://127.0.0.1:4180/ (click "▶ Run 60s Judge Audit" with DevTools -> Network open!)
 
-# 4. Run autonomous agent, MCP server, or universal Nym JSON-RPC proxy
-npm run agent:demo
+# 4. Run autonomous 2-agent P2P settlement, 9-tool MCP server, or universal Nym JSON-RPC proxy
+npm run agent:p2p
 npm run agent:mcp
+npm run agent:demo
 npm run proxy:nym
 
 # 5. Reproduce live Nym routing, 9-vector bypass, page+worker CDP, OS airlock & 88-run benchmark

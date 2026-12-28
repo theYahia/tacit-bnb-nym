@@ -120,7 +120,8 @@ try {
   const cspHeaderMatched = (await response?.headerValue('content-security-policy')) === PROTECTED_CSP;
   const dnsPrefetchOff = (await response?.headerValue('x-dns-prefetch-control')) === 'off';
 
-  // 1. Live 9-vector bypass verification + red-team escape tests
+  // 1. Live 9-vector bypass verification + red-team escape tests (in Security Audit mode)
+  await page.click('#mode-btn-audit');
   await page.click('#btn-bypass-check');
   await page.waitForFunction(() => document.getElementById('m-guard-iframe')?.getAttribute('data-ok') === 'true', undefined, { timeout: 15_000 });
   const vectors = await page.evaluate(() => ({

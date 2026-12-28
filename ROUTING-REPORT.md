@@ -14,13 +14,14 @@ All measurements were produced live against our deployed, **Sourcify Exact-Match
 - [`reports/bsc97-4flow-benchmark-2026-12-28.json`](./reports/bsc97-4flow-benchmark-2026-12-28.json) — **88-execution** Direct vs Nym 4-flow latency benchmark (`80/80` warm PASS, `2.96×` Multicall3 speedup over Nym, live 2nd RPC `data-seed-prebsc-1-s1.bnbchain.org:8545` + `opBNB Testnet 0x15eb` probes, `3/3` echo diff, `0` direct leaks)
 - [`reports/bsc97-live-e2e-2026-12-27.json`](./reports/bsc97-live-e2e-2026-12-27.json) — Full 5-tx native `tBNB` deploy + Deposit → Private Send → Public Exit broadcast 100% via Nym (`browserDirectRpcAttempts: 0`)
 - [`reports/bsc97-bep20-relayer-e2e-2026-12-28.json`](./reports/bsc97-bep20-relayer-e2e-2026-12-28.json) — Full 7-tx BEP-20 `tUSD` deploy + Mint/Approve/Deposit → Private Send → **Gasless Relayer Exit** to a zero-tBNB recipient (`freshRecipientNativeTbnbWei: "0"`, `1 tUSD` ZK-bound relayer fee, `browserDirectRpcAttempts: 0`)
+- [`reports/bsc97-agent-p2p-live-2026-12-28.json`](./reports/bsc97-agent-p2p-live-2026-12-28.json) — Live 2-tx **Anonymous Agent-to-Agent (`bp1 → bp1`) P2P `tUSD` Payment** broadcast 100% via Nym (`5 tUSD` Agent A → Agent B + `20 tUSD` private change, `statelessVerifyPaymentPassed: true`, `sellerViewKeyOpenPassed: true`, `auditedWorkerTargets: 1`, `browserDirectRpcAttempts: 0`)
 - [`reports/agent-demo-2026-12-28.json`](./reports/agent-demo-2026-12-28.json) — Live Autonomous Shielded Payout Agent via Nym (`0` external Node sockets, `0` browser direct RPC, `auditedWorkerTargets: 1`, real Groth16 proof verified locally, `status: PASS`)
 
 ### Official Nym Track Requirement Matrix (`NYM-01` .. `NYM-07`)
 
 | ID | Requirement | Weight | Status | Verifiable Evidence |
 |---|---|---:|:---:|---|
-| **NYM-01** | BNB Chain dApp working end-to-end on BNB Chain | 25% | **PASS** | **4 Sourcify Exact-Match verified contracts** on BSC Testnet 97 (`TransactVerifier`, native `tBNB` `TacitEvmPool`, `MockBep20` `tUSD`, BEP-20 `tUSD` `TacitEvmPool`); **12 real live Nym-broadcast txs** incl. gasless BEP-20 exit to a zero-tBNB address; flagship `/` console with 1-Click 60s Judge Audit + encrypted `bp1` wallet + local Nym JSON-RPC proxy (`cast` verified) + MCP server + autonomous agent + 14/14 Anvil gate. |
+| **NYM-01** | BNB Chain dApp working end-to-end on BNB Chain | 25% | **PASS** | **4 Sourcify Exact-Match verified contracts** on BSC Testnet 97 (`TransactVerifier`, native `tBNB` `TacitEvmPool`, `MockBep20` `tUSD`, BEP-20 `tUSD` `TacitEvmPool`); **14 real live Nym-broadcast txs** incl. gasless BEP-20 exit to a zero-tBNB address & live **Agent A→B anonymous P2P `tUSD` settlement** (`0x06bf…181e`); modern 3-mode `/` app (`Wallet` · `Agent P2P` · `Security Audit`) + 1-Click 60s Judge Audit + encrypted `bp1` wallet + local Nym JSON-RPC proxy (`cast` verified) + 9-tool MCP server + autonomous A2A agent + 14/14 Anvil gate. |
 | **NYM-02** | Route application network traffic through real Nym mixnet | 30% | **PASS** | `@nymproject/mix-fetch` v3.1.2 (`forceTls: true`, cover traffic & Poisson timing ON); dual BSC97 RPC failover (`publicnode.com` + `data-seed-prebsc-1-s1.bnbchain.org:8545`) + `opBNB Testnet` (`0x15eb`) strictly via Nym; `0` direct RPC across all 12 live txs, 88 benchmark runs, CDP page+worker audit, and OS airlock proof. |
 | **NYM-03** | Outbound-flow inventory & every clearnet exception explained | 30% / 25% | **PASS** | Section 1 below — complete flow inventory including `'self'`, `validator.nymtech.net`, encrypted `wss:` gateway carrier (with honest 3-layer boundary analysis), and labeled `/preflight.html` diagnostic baseline. |
 | **NYM-04** | Same-service echo IP comparison with and without mixnet | 25% | **PASS** | Section 2 below — `3/3` differing pairs in both `live:bypass` and `bsc97:bench`, plus `echoIpsDiffer: true` in `live:preflight` (`api64.ipify.org`, raw IPs redacted). |
@@ -159,9 +160,9 @@ Because each sequential JSON-RPC round-trip pays 3-hop Sphinx mixing + Poisson d
 
 ---
 
-## 5. Live BSC Testnet (Chain 97) End-to-End On-Chain Proofs (12 Nym-Broadcast Txs)
+## 5. Live BSC Testnet (Chain 97) End-to-End On-Chain Proofs (14 Nym-Broadcast Txs)
 
-All **12 transactions** below across both native `tBNB` and BEP-20 `tUSD` pools were signed offline (EIP-155, chain 97) and **broadcast exclusively through the live Nym mixnet** inside CSP-protected Chromium contexts (**`browserDirectRpcAttempts: 0`**).
+All **14 transactions** below across both native `tBNB` and BEP-20 `tUSD` pools (including live gasless relayer exit and live anonymous Agent-to-Agent P2P payment) were signed offline (EIP-155, chain 97) and **broadcast exclusively through the live Nym mixnet** inside CSP-protected Chromium contexts (**`browserDirectRpcAttempts: 0`**).
 
 ### A. Native `tBNB` Shielded Pool (`reports/bsc97-live-e2e-2026-12-27.json`, 5 txs, `0.00025394 tBNB` gas)
 
@@ -195,6 +196,17 @@ Solves the **fresh-address gas paradox**: Bob exits shielded BEP-20 `tUSD` to a 
 
 Verified on-chain post-exit state: `freshRecipientNativeTbnbWei === "0"`, `freshRecipientTusdReceivedWei === "29000000000000000000"` (`29 tUSD`), `relayerFeeTusdWei === "1000000000000000000"` (`1 tUSD`), `poolResidualTusdWei === "70000000000000000000"` (`70 tUSD`), canonical root `0x0e504c92a8e22cb31dbd16cfd7d4007358ae5fb7fa8bbe0bcbe2d33bb63f052a`.
 
+### C. Anonymous Agent-to-Agent (A2A) Private P2P `tUSD` Payment (`reports/bsc97-agent-p2p-live-2026-12-28.json`, 2 txs, `0.000701744 tBNB` gas, `auditedWorkerTargets: 1`)
+
+Proves end-to-end on-chain autonomous agent commerce on BNB Chain without exposing any `0x` agent identity or leaking RPC metadata: Agent B issues a `tacit-pay/1` (`tacit://pay`) stealth invoice for `5 tUSD`, Agent A settles privately (`bp1 → bp1`, `extAmount = 0`, `20 tUSD` encrypted change) strictly via Nym, and Agent B cryptographically verifies the confirmed on-chain event via both stateless `verifyPayment()` and own-key `openNote()`.
+
+| Step | Action | Block | Gas Used | BscScan Testnet Transaction |
+|---|---|---:|---:|---|
+| 13 | Agent A (Buyer) Shielded Treasury Deposit (`25 tUSD` → `bp1` note) | `151094111` | `349,483` | [`0xc02a9b89…ddc0`](https://testnet.bscscan.com/tx/0xc02a9b89d2dd84f58601724c7c8ac7dfca9b680d1c87c359acf31e97bf7cddc0) |
+| 14 | **Agent A → Agent B Anonymous P2P Payment** (`5 tUSD` to Agent B `bp1` + `20 tUSD` change, `verifyPayment` verified) | `151094150` | `352,261` | [`0x06bf53f8…181e`](https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e) |
+
+Verified on-chain post-settlement state: `canonicalRoot = 0x304c3a7b7a1ecff8bdfd211e86ff29d9d47cf733760c18065ed22ce362bffa8c`, `leavesCount = 8`, `poolBalanceWei = 95000000000000000000` (`95 tUSD`), `statelessVerifyPaymentPassed = true`, `inCanonicalOnChainHistory = true`, `sellerViewKeyOpenPassed = true`, `browserDirectRpcAttempts = 0`, `auditedWorkerTargets = 1`.
+
 ---
 
 ## 6. Reproducing Every Check
@@ -212,9 +224,10 @@ npm run live:bypass -- --chain-id 97                     # 4-context 9-vector gu
 npm run audit:egress                                     # Live page+worker CDP + Node egress audit on compressed dist/
 npm run audit:airlock                                    # OS-level DNS-sinkhole + /proc/net/tcp airlock proof
 npm run bsc97:bench -- --pairs 10 --out reports/bsc97-4flow-benchmark-2026-12-28.json
+npm run agent:p2p                                        # Live 2-agent anonymous P2P settlement via Nym + Groth16 + CDP worker audit
 npm run agent:demo                                       # Autonomous shielded payout agent via Nym + local Groth16 proof
 npm run proxy:nym                                        # Fail-closed local Nym JSON-RPC proxy (http://127.0.0.1:8545)
-npm run agent:mcp                                        # Stdio MCP server for AI agents (5 BNB+Nym privacy tools)
+npm run agent:mcp                                        # Stdio MCP server for AI agents (9 BNB+Nym & Agent P2P tools)
 npm run local:gate                                       # 14-step local Anvil E2E wallet gate
 ```
 

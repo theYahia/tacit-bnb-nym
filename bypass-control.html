@@ -6,53 +6,59 @@
   <meta name="referrer" content="no-referrer">
   <title>Tacit × Nym — HTTP CSP Control</title>
   <meta name="description" content="Pure HTTP Content-Security-Policy negative control (no JS guard).">
-  <meta name="theme-color" content="#070a0e">
+  <meta name="theme-color" content="#090c10">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="topbar-left">
-        <a class="brand" href="/">tacit × nym</a>
-        <span class="chain-pill">HTTP CSP ONLY</span>
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
+          <span>Tacit × Nym</span>
+        </a>
+        <span class="chain-pill">HTTP CSP Control</span>
       </div>
       <nav class="nav" aria-label="Primary">
-        <a href="/">Shielded Pool</a>
-        <a href="/bypass-control.html" aria-current="page">HTTP CSP</a>
+        <a href="/">Shielded Wallet</a>
+        <a href="/bypass-control.html" aria-current="page">HTTP CSP Lab</a>
         <a href="/preflight.html">Direct vs Nym</a>
       </nav>
       <div class="topbar-right">
-        <span class="status-pill">No JS Guard</span>
+        <span class="soft-badge soft-badge-warn">JS Guard Omitted</span>
       </div>
     </header>
 
     <main class="shell">
-      <section class="command-bar">
-        <div class="command-title">
-          <h1>HTTP CSP Control</h1>
+      <div class="section-head">
+        <div>
+          <h1>HTTP Content-Security-Policy Negative Control</h1>
+          <p>Proves that even without the JavaScript guard installed, the browser's HTTP <code>Content-Security-Policy</code> alone blocks clearnet RPC/Echo requests while allowing Nym mixnet <code>wss:</code> traffic.</p>
         </div>
+      </div>
+
+      <section class="route-strip" aria-label="Live HTTP CSP firewall diagram">
+        <div class="ascii-stage ascii-stage-csp" id="csp-ascii" role="img" aria-label="Diagram comparing direct clearnet requests blocked by HTTP CSP versus Nym mixnet WSS traffic passing under the same CSP"></div>
       </section>
 
-      <section class="route-strip" aria-label="Live ASCII HTTP CSP firewall diagram">
-        <div class="ascii-stage ascii-stage-csp" id="csp-ascii" role="img" aria-label="ASCII diagram comparing direct clearnet requests blocked by HTTP CSP versus Nym mixnet WSS traffic passing under the same CSP"></div>
-      </section>
-
-      <div class="notice-row">
+      <div class="privacy-ribbon" style="margin-top: 16px;">
         <p id="csp-status" class="status-line" role="status" aria-live="polite">Checking fetch descriptor…</p>
       </div>
 
       <section class="csp-grid" aria-label="CSP verification panels">
         <div class="panel">
-          <div class="panel-bar"><h2>Guard Absent</h2></div>
+          <div class="panel-bar"><h2>JS Guard Absent</h2></div>
           <dl class="wallet-meta">
             <div><dt>fetch writable</dt><dd id="csp-fetch-writable">Checking…</dd></div>
-            <div><dt>Violations</dt><dd id="csp-violation-count">0</dd></div>
+            <div><dt>CSP Violations</dt><dd id="csp-violation-count">0</dd></div>
             <div><dt>connect-src</dt><dd><code>'self' validator.nymtech.net wss:</code></dd></div>
           </dl>
         </div>
 
         <div class="panel">
-          <div class="panel-bar"><h2>Clearnet Test</h2></div>
+          <div class="panel-bar"><h2>Direct Clearnet Test</h2></div>
           <div class="btn-row-2">
             <button type="button" id="btn-csp-fetch" class="btn-primary">fetch(RPC)</button>
             <button type="button" id="btn-csp-xhr" class="btn-secondary">XHR(Echo)</button>
@@ -61,12 +67,12 @@
           <dl class="wallet-meta">
             <div><dt>fetch</dt><dd id="csp-fetch-out">Pending</dd></div>
             <div><dt>XHR</dt><dd id="csp-xhr-out">Pending</dd></div>
-            <div><dt>Violation</dt><dd id="csp-last-violation">-</dd></div>
+            <div><dt>Last Violation</dt><dd id="csp-last-violation">-</dd></div>
           </dl>
         </div>
 
         <div class="panel">
-          <div class="panel-bar"><h2>Nym Under CSP</h2></div>
+          <div class="panel-bar"><h2>Nym Under Same CSP</h2></div>
           <button type="button" id="btn-csp-nym" class="btn-primary btn-full">Run Nym eth_chainId</button>
           <p id="csp-nym-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
           <dl class="wallet-meta">
@@ -77,7 +83,10 @@
       </section>
     </main>
 
-    <footer class="foot">HTTP CSP NEGATIVE CONTROL · NO JS GUARD · INSPECT DEVTOOLS → CONSOLE &amp; NETWORK</footer>
+    <footer class="foot">
+      <span>HTTP CSP Negative Control · No JS Guard</span>
+      <span>Inspect DevTools → Console &amp; Network to verify 0 clearnet RPC packets</span>
+    </footer>
   </div>
   <script type="module" src="/src/bypass/app.ts"></script>
 </body>

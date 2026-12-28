@@ -9,7 +9,7 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, normalize, resolve } from 'node:path';
+import { extname, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { isProtectedDocumentPath, PROTECTED_CSP, SECURITY_HEADERS, workerCsp } from '../src/protected/csp.ts';
@@ -59,7 +59,7 @@ export async function startLocalProdServer(options: LocalProdServerOptions = {})
       const relPath = rawPath === '/' ? '/index.html' : rawPath;
       const safePath = normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '').replace(/^\/+/, '');
       const fullPath = resolve(distDir, safePath);
-      if (!fullPath.startsWith(distDir)) {
+      if (fullPath !== distDir && !fullPath.startsWith(distDir + sep)) {
         res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('Forbidden');
         return;

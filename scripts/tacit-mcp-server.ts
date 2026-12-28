@@ -156,7 +156,17 @@ const zk = makeEvmPoolZk({
   },
 });
 
-export async function handleMcpRequest(req: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+function parseAssetSymbol(raw: unknown): AgentAssetSymbol {
+  if (raw === undefined) return 'tUSD';
+  if (raw === 'tUSD' || raw === 'tBNB') return raw;
+  throw new Error('AGENT_PAY_UNSUPPORTED_ASSET');
+}
+
+export async function handleMcpRequest(rawReq: unknown): Promise<Record<string, unknown> | null> {
+  if (typeof rawReq !== 'object' || rawReq === null || Array.isArray(rawReq)) {
+    return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
+  }
+  const req = rawReq as Record<string, unknown>;
   const id = req.id ?? null;
   const method = typeof req.method === 'string' ? req.method : '';
 
@@ -218,12 +228,20 @@ export async function handleMcpRequest(req: Record<string, unknown>): Promise<Re
         };
       } else if (name === 'nym_bsc_build_multicall3') {
         const pool = typeof args.pool === 'string' ? args.pool : BSC97_POOL_CHECKPOINT.pool;
-        const exitRecipient = typeof args.exitRecipient === 'string' ? args.exitRecipient : '0x1eb61ec0b51e87a880bc3b7ca162216bf17f9fd4';
-        const tokenAddress = typeof args.tokenAddress === 'string' ? args.tokenAddress : undefined;
-        const calls = buildPoolSnapshotCalls({ pool, exitRecipient, checkpointRoot: BSC97_POOL_CHECKPOINT.root, tokenAddress });
+        const isBep20Pool = (typeof args.tokenAddress === 'string' && args.tokenAddress.trim().length > 0)
+          || pool.toLowerCase() === BSC97_BEP20_CHECKPOINT.pool.toLowerCase();
+        const exitRecipient = typeof args.exitRecipient === 'string'
+          ? args.exitRecipient
+          : (isBep20Pool ? BSC97_BEP20_CHECKPOINT.exitRecipient : '0x1eb61ec0b51e87a880bc3b7ca162216bf17f9fd4');
+        const tokenAddress = typeof args.tokenAddress === 'string'
+          ? args.tokenAddress
+          : (isBep20Pool ? BSC97_BEP20_CHECKPOINT.bep20Contract : undefined);
+        const checkpointRoot = isBep20Pool ? BSC97_BEP20_CHECKPOINT.root : BSC97_POOL_CHECKPOINT.root;
+        const calls = buildPoolSnapshotCalls({ pool, exitRecipient, checkpointRoot, tokenAddress });
         data = {
           multicall3: MULTICALL3_ADDRESS,
           callCount: calls.length,
+          checkpointRoot,
           singleRoundTripCalldata: encodeAggregate3(calls),
           routePolicy: 'Route eth_call strictly via @nymproject/mix-fetch or local proxy:nym',
         };
@@ -252,8 +270,13 @@ export async function handleMcpRequest(req: Record<string, unknown>): Promise<Re
         };
       } else if (name === 'nym_agent_create_identity') {
         const agent = createAgentWallet();
-        const pass = typeof args.backupPassphrase === 'string' ? args.backupPassphrase : '';
-        const encryptedEnvelope = pass.length >= 8 ? await agent.exportEnvelope(pass) : null;
+        let encryptedEnvelope: string | null = null;
+        if (args.backupPassphrase !== undefined) {
+          if (typeof args.backupPassphrase !== 'string' || args.backupPassphrase.length < 8) {
+            throw new Error('AGENT_BACKUP_PASSPHRASE_TOO_SHORT');
+          }
+          encryptedEnvelope = await agent.exportEnvelope(args.backupPassphrase);
+        }
         data = {
           address: agent.address,
           scheme: 'bp1-stealth-identity',
@@ -261,8 +284,11 @@ export async function handleMcpRequest(req: Record<string, unknown>): Promise<Re
           encryptedEnvelope,
         };
       } else if (name === 'nym_agent_create_invoice') {
-        const assetSymbol: AgentAssetSymbol = args.assetSymbol === 'tBNB' ? 'tBNB' : 'tUSD';
-        const amount = String(args.amount ?? '5');
+        const assetSymbol = parseAssetSymbol(args.assetSymbol);
+        if (typeof args.amount !== 'string' || args.amount.trim().length === 0) {
+          throw new Error('AGENT_PAY_INVALID_AMOUNT');
+        }
+        const amount = args.amount.trim();
         const memo = typeof args.memo === 'string' ? args.memo : 'agent-p2p-service';
         const customTo = typeof args.to === 'string' && args.to.trim().length > 0 ? args.to.trim() : null;
         if (customTo !== null) {
@@ -274,7 +300,7 @@ export async function handleMcpRequest(req: Record<string, unknown>): Promise<Re
           data = seller.createInvoice({ assetSymbol, amount, memo });
         }
       } else if (name === 'nym_agent_pay_private') {
-        const assetSymbol: AgentAssetSymbol = args.assetSymbol === 'tBNB' ? 'tBNB' : 'tUSD';
+        const assetSymbol = parseAssetSymbol(args.assetSymbol);
         const amount = typeof args.amount === 'string' ? args.amount : (assetSymbol === 'tUSD' ? '5' : '0.0003');
         const memo = typeof args.memo === 'string' ? args.memo : 'mcp-agent-p2p-job';
         const { report, rawReceipt } = await runAgentP2pCycle({
@@ -289,12 +315,13 @@ export async function handleMcpRequest(req: Record<string, unknown>): Promise<Re
         };
       } else if (name === 'nym_agent_verify_receipt') {
         const rawReceipt = args.receipt as PrivatePaymentReceipt;
-        if (typeof rawReceipt !== 'object' || rawReceipt === null) {
+        if (typeof rawReceipt !== 'object' || rawReceipt === null || Array.isArray(rawReceipt)) {
           throw new Error('AGENT_RECEIPT_OBJECT_REQUIRED');
         }
         const verification = verifyPrivateReceipt(rawReceipt);
         data = {
           ...verification,
+          onChainConfirmed: verification.inCanonicalHistory === true,
           privacyGuarantees: {
             senderIdentityRevealed: false,
             senderChangeRevealed: false,
@@ -326,17 +353,19 @@ export async function handleMcpRequest(req: Record<string, unknown>): Promise<Re
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  // Serialize stdio JSON-RPC requests so concurrent Groth16 calls cannot race on global curve_bn128.
+  let requestQueue: Promise<void> = Promise.resolve();
   rl.on('line', (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
-    void (async (): Promise<void> => {
+    requestQueue = requestQueue.then(async (): Promise<void> => {
       try {
-        const req = JSON.parse(trimmed) as Record<string, unknown>;
+        const req: unknown = JSON.parse(trimmed);
         const resp = await handleMcpRequest(req);
         if (resp !== null) process.stdout.write(JSON.stringify(resp) + '\n');
       } catch {
         process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }) + '\n');
       }
-    })();
+    });
   });
 }

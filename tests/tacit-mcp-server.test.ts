@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BSC97_BEP20_CHECKPOINT } from '../src/bsc97/bep20-checkpoint.ts';
 import { handleMcpRequest, MCP_TOOLS } from '../scripts/tacit-mcp-server.ts';
 import { validateProxyPayload } from '../scripts/nym-rpc-proxy.ts';
 
@@ -80,10 +81,53 @@ test('MCP server exposes 9 tools and handles policy, Multicall3, egress, and ano
     jsonrpc: '2.0', id: 10, method: 'tools/call',
     params: { name: 'nym_agent_verify_receipt', arguments: { receipt: payData.receipt } },
   });
-  const verData = JSON.parse(((verResp?.result as { content: { text: string }[] }).content[0]).text) as { valid: boolean; unlocked: boolean; verifiedAmountWei: string };
+  const verData = JSON.parse(((verResp?.result as { content: { text: string }[] }).content[0]).text) as { valid: boolean; unlocked: boolean; verifiedAmountWei: string; onChainConfirmed: boolean };
   assert.equal(verData.valid, true);
   assert.equal(verData.unlocked, true);
   assert.equal(verData.verifiedAmountWei, '5000000000000000000');
+  assert.equal(verData.onChainConfirmed, false);
+
+  // Red-team edge cases: non-object request, unsupported asset, short passphrase, array receipt, BEP-20 Multicall3 root
+  const nullResp = await handleMcpRequest(null);
+  assert.equal((nullResp?.error as { code: number }).code, -32600);
+
+  const badAsset = await handleMcpRequest({
+    jsonrpc: '2.0', id: 11, method: 'tools/call',
+    params: { name: 'nym_agent_create_invoice', arguments: { assetSymbol: 'ETH', amount: '5' } },
+  });
+  assert.equal((badAsset?.result as { isError: boolean }).isError, true);
+
+  const missingAmount = await handleMcpRequest({
+    jsonrpc: '2.0', id: 12, method: 'tools/call',
+    params: { name: 'nym_agent_create_invoice', arguments: { assetSymbol: 'tUSD' } },
+  });
+  assert.equal((missingAmount?.result as { isError: boolean }).isError, true);
+
+  const shortPass = await handleMcpRequest({
+    jsonrpc: '2.0', id: 13, method: 'tools/call',
+    params: { name: 'nym_agent_create_identity', arguments: { backupPassphrase: '123' } },
+  });
+  assert.equal((shortPass?.result as { isError: boolean }).isError, true);
+
+  const arrayReceipt = await handleMcpRequest({
+    jsonrpc: '2.0', id: 14, method: 'tools/call',
+    params: { name: 'nym_agent_verify_receipt', arguments: { receipt: [] } },
+  });
+  assert.equal((arrayReceipt?.result as { isError: boolean }).isError, true);
+
+  const mcBep20 = await handleMcpRequest({
+    jsonrpc: '2.0', id: 15, method: 'tools/call',
+    params: {
+      name: 'nym_bsc_build_multicall3',
+      arguments: {
+        pool: BSC97_BEP20_CHECKPOINT.pool,
+        tokenAddress: BSC97_BEP20_CHECKPOINT.bep20Contract,
+      },
+    },
+  });
+  const mcBep20Data = JSON.parse(((mcBep20?.result as { content: { text: string }[] }).content[0]).text) as { checkpointRoot: string; singleRoundTripCalldata: string };
+  assert.equal(mcBep20Data.checkpointRoot, BSC97_BEP20_CHECKPOINT.root);
+  assert.ok(mcBep20Data.singleRoundTripCalldata.includes(BSC97_BEP20_CHECKPOINT.root.slice(2)));
 });
 
 test('Nym RPC proxy payload validator handles single and batch JSON-RPC requests safely', () => {

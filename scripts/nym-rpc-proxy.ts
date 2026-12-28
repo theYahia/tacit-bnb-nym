@@ -20,6 +20,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
+import type { Page } from 'playwright';
 import { launchHeadlessBrowser } from './playwright-chrome.ts';
 import { PROTECTED_CSP } from '../src/protected/csp.ts';
 import { NETWORK_CONFIGS, OPBNB_TESTNET_RPCS, TESTNET_ECHO, TESTNET_RPCS } from '../src/protected/transport.ts';
@@ -76,15 +77,19 @@ function readBody(req: IncomingMessage, maxBytes = 262_144): Promise<string> {
   });
 }
 
+const CORS_HEADERS: Readonly<Record<string, string>> = Object.freeze({
+  'Access-Control-Allow-Origin': 'http://127.0.0.1',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+});
+
 function writeJson(res: ServerResponse, status: number, payload: unknown): void {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
-    'Access-Control-Allow-Origin': 'http://127.0.0.1',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    ...CORS_HEADERS,
   });
   res.end(body);
 }
@@ -114,58 +119,65 @@ export async function startNymRpcProxy(options: {
   const viteOrigin = `http://127.0.0.1:${vitePort}`;
 
   const browser = await launchHeadlessBrowser();
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  page.setDefaultTimeout(180_000);
-
+  let page: Page;
   let directRpcLeaks = 0;
   let auditedWorkerTargets = 0;
   let nymRpcCalls = 0;
   let nymRpcErrors = 0;
   const startedAt = new Date().toISOString();
 
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Network.enable');
-  const inspectUrl = (rawUrl: string): void => {
-    try {
-      if (monitoredClearnetOrigins.has(new URL(rawUrl).origin)) directRpcLeaks++;
-    } catch { /* ignore data/blob */ }
-  };
-  cdp.on('Network.requestWillBeSent', (e) => inspectUrl(e.request.url));
-  const pageCdpSend = cdp.send.bind(cdp) as unknown as (m: string, p?: Record<string, unknown>) => Promise<unknown>;
-  await pageCdpSend('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
-  cdp.on('Target.attachedToTarget' as never, ((attached: { sessionId: string; targetInfo: { type: string } }) => {
-    if (attached.targetInfo.type !== 'worker' && attached.targetInfo.type !== 'dedicated_worker') return;
-    auditedWorkerTargets++;
-    void pageCdpSend('Target.sendMessageToTarget', {
-      sessionId: attached.sessionId,
-      message: JSON.stringify({ id: auditedWorkerTargets * 10 + 1, method: 'Network.enable', params: {} }),
-    }).catch((): void => {});
-  }) as never);
-  cdp.on('Target.receivedMessageFromTarget' as never, ((msg: { message: string }) => {
-    try {
-      const parsed = JSON.parse(msg.message) as { method?: string; params?: { request?: { url: string } } };
-      if (parsed.method === 'Network.requestWillBeSent' && parsed.params?.request?.url) inspectUrl(parsed.params.request.url);
-    } catch { /* ignore */ }
-  }) as never);
+  try {
+    const context = await browser.newContext();
+    page = await context.newPage();
+    page.setDefaultTimeout(180_000);
 
-  const resp = await page.goto(`${viteOrigin}/bypass-control.html`, { waitUntil: 'load' });
-  if ((await resp?.headerValue('content-security-policy')) !== PROTECTED_CSP) {
-    throw new Error('PROXY_CSP_MISMATCH');
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    const inspectUrl = (rawUrl: string): void => {
+      try {
+        if (monitoredClearnetOrigins.has(new URL(rawUrl).origin)) directRpcLeaks++;
+      } catch { /* ignore data/blob */ }
+    };
+    cdp.on('Network.requestWillBeSent', (e) => inspectUrl(e.request.url));
+    const pageCdpSend = cdp.send.bind(cdp) as unknown as (m: string, p?: Record<string, unknown>) => Promise<unknown>;
+    await pageCdpSend('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
+    cdp.on('Target.attachedToTarget' as never, ((attached: { sessionId: string; targetInfo: { type: string } }) => {
+      if (attached.targetInfo.type !== 'worker' && attached.targetInfo.type !== 'dedicated_worker') return;
+      auditedWorkerTargets++;
+      void pageCdpSend('Target.sendMessageToTarget', {
+        sessionId: attached.sessionId,
+        message: JSON.stringify({ id: auditedWorkerTargets * 10 + 1, method: 'Network.enable', params: {} }),
+      }).catch((): void => {});
+    }) as never);
+    cdp.on('Target.receivedMessageFromTarget' as never, ((msg: { message: string }) => {
+      try {
+        const parsed = JSON.parse(msg.message) as { method?: string; params?: { request?: { url: string } } };
+        if (parsed.method === 'Network.requestWillBeSent' && parsed.params?.request?.url) inspectUrl(parsed.params.request.url);
+      } catch { /* ignore */ }
+    }) as never);
+
+    const resp = await page.goto(`${viteOrigin}/bypass-control.html`, { waitUntil: 'load' });
+    if ((await resp?.headerValue('content-security-policy')) !== PROTECTED_CSP) {
+      throw new Error('PROXY_CSP_MISMATCH');
+    }
+
+    console.error(`[nym-proxy] Connecting Nym 3-hop mixnet for ${network} (${netCfg.chainIdHex})...`);
+    await page.evaluate(`(async () => {
+      const { createNymBnbProvider } = await import('/src/sdk/nym-bnb-provider.ts');
+      const provider = createNymBnbProvider({
+        network: ${JSON.stringify(network)},
+        connectTimeoutMs: 90000,
+        iprAttemptTimeoutMs: 25000,
+        iprMaxAttempts: 3,
+      });
+      await provider.connect();
+      globalThis.__nymProxyProvider = provider;
+    })()`);
+  } catch (err) {
+    await browser.close().catch(() => {});
+    await vite.close().catch(() => {});
+    throw err;
   }
-
-  console.error(`[nym-proxy] Connecting Nym 3-hop mixnet for ${network} (${netCfg.chainIdHex})...`);
-  await page.evaluate(`(async () => {
-    const { createNymBnbProvider } = await import('/src/sdk/nym-bnb-provider.ts');
-    const provider = createNymBnbProvider({
-      network: ${JSON.stringify(network)},
-      connectTimeoutMs: 90000,
-      iprAttemptTimeoutMs: 25000,
-      iprMaxAttempts: 3,
-    });
-    await provider.connect();
-    globalThis.__nymProxyProvider = provider;
-  })()`);
 
   async function dispatchSingle(item: ProxyRpcRequest): Promise<Record<string, unknown>> {
     const id = item.id ?? null;
@@ -209,7 +221,7 @@ export async function startNymRpcProxy(options: {
 
   const httpServer = createHttpServer((req, res) => {
     void (async (): Promise<void> => {
-      if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+      if (req.method === 'OPTIONS') { res.writeHead(204, CORS_HEADERS); res.end(); return; }
       if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) {
         const stateInfo = await page.evaluate(() => {
           const p = Reflect.get(globalThis, '__nymProxyProvider') as { state(): string; activeRpcUrl(): string };
@@ -246,7 +258,11 @@ export async function startNymRpcProxy(options: {
         return;
       }
       const results = await Promise.all(checked.items.map(dispatchSingle));
-      const anyFailClosed = results.some((r) => typeof r.error === 'object' && r.error !== null && Reflect.get(r.error, 'code') === 4900);
+      const anyFailClosed = results.some((r) => {
+        if (typeof r.error !== 'object' || r.error === null) return false;
+        const code = Reflect.get(r.error, 'code');
+        return code === 4900 || code === -32099;
+      });
       writeJson(res, anyFailClosed ? 503 : 200, checked.batch ? results : results[0]);
     })();
   });

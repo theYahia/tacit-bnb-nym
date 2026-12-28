@@ -17,7 +17,9 @@ import type { PrivatePayoutBuild } from '../tacit/private-payout.ts';
 import type { ProductionHistory } from '../tacit/production-core.ts';
 
 const ZERO = '0x0000000000000000000000000000000000000000';
+const FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 const SCALAR = 115792089237316195423570985008687907852837564279074904382605163141518161494337n;
+const VMAX = 1n << 120n;
 
 export type AgentAssetSymbol = 'tBNB' | 'tUSD';
 
@@ -161,6 +163,7 @@ export function formatTokenAmount(weiInput: bigint | string, symbol: string): st
 }
 
 export function parseTokenAmount(raw: string): { readonly amount: string; readonly amountWei: bigint } {
+  if (typeof raw !== 'string') throw new Error('AGENT_PAY_INVALID_AMOUNT');
   const trimmed = raw.trim();
   if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,18})?$/.test(trimmed)) {
     throw new Error('AGENT_PAY_INVALID_AMOUNT');
@@ -168,6 +171,7 @@ export function parseTokenAmount(raw: string): { readonly amount: string; readon
   const [whole, frac = ''] = trimmed.split('.');
   const amountWei = BigInt(whole) * 10n ** 18n + BigInt(frac.padEnd(18, '0'));
   if (amountWei <= 0n) throw new Error('AGENT_PAY_ZERO_AMOUNT');
+  if (amountWei >= VMAX) throw new Error('AGENT_PAY_AMOUNT_OVERFLOW');
   return { amount: trimmed, amountWei };
 }
 
@@ -183,11 +187,19 @@ export function encodeTacitPayUri(invoice: TacitPayInvoice): string {
 }
 
 export function parseTacitPayUri(raw: string): TacitPayInvoice {
+  if (typeof raw !== 'string') throw new Error('AGENT_PAY_INVALID_URI');
   const trimmed = raw.trim();
   if (!trimmed.startsWith('tacit://pay?')) {
     throw new Error('AGENT_PAY_INVALID_URI');
   }
-  const params = new URLSearchParams(trimmed.slice('tacit://pay?'.length));
+  const query = trimmed.slice('tacit://pay?'.length);
+  if (query.includes('#')) throw new Error('AGENT_PAY_INVALID_URI');
+  const params = new URLSearchParams(query);
+  const seenKeys = new Set<string>();
+  for (const [key] of params) {
+    if (seenKeys.has(key)) throw new Error('AGENT_PAY_DUPLICATE_PARAM');
+    seenKeys.add(key);
+  }
   const chainRaw = params.get('chain') ?? '97';
   if (chainRaw !== '97') throw new Error('AGENT_PAY_UNSUPPORTED_CHAIN');
   const assetRaw = (params.get('asset') ?? 'tusd').toLowerCase();
@@ -202,7 +214,8 @@ export function parseTacitPayUri(raw: string): TacitPayInvoice {
   DECODER_KEYS.pool.decodeAddress(to);
   const { amount, amountWei } = parseTokenAmount(params.get('amount') ?? '');
   const memo = (params.get('memo') ?? '').slice(0, 120);
-  const invoiceId = (params.get('id') ?? randomId('inv')).slice(0, 64);
+  const rawId = (params.get('id') ?? '').trim();
+  const invoiceId = (rawId.length > 0 ? rawId : randomId('inv')).slice(0, 64);
   const profile = AGENT_POOL_PROFILES[assetSymbol];
   return Object.freeze({
     schema: 'tacit-pay/1',
@@ -309,13 +322,41 @@ export function createAgentWallet(seed?: Uint8Array): AgentStealthWallet {
       readonly valueWei: bigint | null;
       readonly nullifier: string | null;
     } {
-      const asset = poolAsset({ chainId: BigInt(receipt.chainId), pool: receipt.pool, token: receipt.token });
-      const opened = wallet.open(
-        { index: receipt.leafIndex, leaf: BigInt(receipt.leaf), memo: receipt.memo },
-        asset,
-      );
-      if (opened === null) return { owned: false, valueWei: null, nullifier: null };
-      return { owned: true, valueWei: opened.value, nullifier: opened.nullifier.toString() };
+      if (typeof receipt !== 'object' || receipt === null || Array.isArray(receipt)) {
+        return { owned: false, valueWei: null, nullifier: null };
+      }
+      if (receipt.chainId !== 97) return { owned: false, valueWei: null, nullifier: null };
+      const profile = receipt.assetSymbol === 'tBNB' || receipt.assetSymbol === 'tUSD'
+        ? AGENT_POOL_PROFILES[receipt.assetSymbol]
+        : null;
+      if (
+        profile === null
+        || typeof receipt.pool !== 'string'
+        || typeof receipt.token !== 'string'
+        || receipt.pool.toLowerCase() !== profile.pool.toLowerCase()
+        || receipt.token.toLowerCase() !== profile.token.toLowerCase()
+        || typeof receipt.leafIndex !== 'number'
+        || !Number.isSafeInteger(receipt.leafIndex)
+        || receipt.leafIndex < 0
+        || receipt.leafIndex >= 2 ** 32
+        || typeof receipt.leaf !== 'string'
+        || !/^0x[0-9a-fA-F]{64}$/.test(receipt.leaf)
+        || typeof receipt.memo !== 'string'
+        || !/^0x[0-9a-fA-F]{130}$/.test(receipt.memo)
+      ) {
+        return { owned: false, valueWei: null, nullifier: null };
+      }
+      try {
+        const asset = poolAsset({ chainId: 97n, pool: profile.pool, token: profile.token });
+        const opened = wallet.open(
+          { index: receipt.leafIndex, leaf: BigInt(receipt.leaf), memo: receipt.memo },
+          asset,
+        );
+        if (opened === null) return { owned: false, valueWei: null, nullifier: null };
+        return { owned: true, valueWei: opened.value, nullifier: opened.nullifier.toString() };
+      } catch {
+        return { owned: false, valueWei: null, nullifier: null };
+      }
     },
   };
   return Object.freeze(instance);
@@ -325,40 +366,75 @@ export function verifyPrivateReceipt(
   receipt: PrivatePaymentReceipt,
   history?: ProductionHistory,
 ): ReceiptVerificationResult {
+  const safeAsset: AgentAssetSymbol = (
+    typeof receipt === 'object'
+    && receipt !== null
+    && !Array.isArray(receipt)
+    && (receipt.assetSymbol === 'tBNB' || receipt.assetSymbol === 'tUSD')
+  )
+    ? receipt.assetSymbol
+    : 'tUSD';
+  const safeRecipient = typeof receipt === 'object' && receipt !== null && !Array.isArray(receipt) && typeof receipt.to === 'string'
+    ? receipt.to
+    : '';
   const baseFail = (reason: string, inCanonicalHistory: boolean | null = null): ReceiptVerificationResult =>
     Object.freeze({
       valid: false,
       unlocked: false,
       verifiedAmountWei: null,
-      assetSymbol: receipt.assetSymbol,
-      recipient: receipt.to,
+      assetSymbol: safeAsset,
+      recipient: safeRecipient,
       inCanonicalHistory,
       reason,
     });
 
+  if (typeof receipt !== 'object' || receipt === null || Array.isArray(receipt)) return baseFail('INVALID_RECEIPT');
   if (receipt.schema !== 'tacit-receipt/1') return baseFail('INVALID_SCHEMA');
   if (receipt.chainId !== 97) return baseFail('UNSUPPORTED_CHAIN');
-  if (!/^0x[0-9a-fA-F]{64}$/.test(receipt.ephemeralKeyHex)) return baseFail('INVALID_EPHEMERAL_KEY');
-  if (!/^0x[0-9a-fA-F]{64}$/.test(receipt.leaf)) return baseFail('INVALID_LEAF');
-  if (!/^0x[0-9a-fA-F]{130}$/.test(receipt.memo)) return baseFail('INVALID_MEMO');
-  if (!receipt.to.startsWith('bp1')) return baseFail('INVALID_RECIPIENT');
-
-  let expectedAmount: bigint;
-  try {
-    expectedAmount = BigInt(receipt.amountWei);
-    if (expectedAmount <= 0n) return baseFail('INVALID_AMOUNT');
-  } catch {
+  if (receipt.assetSymbol !== 'tBNB' && receipt.assetSymbol !== 'tUSD') return baseFail('UNSUPPORTED_ASSET');
+  const profile = AGENT_POOL_PROFILES[receipt.assetSymbol];
+  if (
+    typeof receipt.pool !== 'string'
+    || typeof receipt.token !== 'string'
+    || receipt.pool.toLowerCase() !== profile.pool.toLowerCase()
+    || receipt.token.toLowerCase() !== profile.token.toLowerCase()
+  ) {
+    return baseFail('POOL_OR_TOKEN_MISMATCH');
+  }
+  if (
+    typeof receipt.leafIndex !== 'number'
+    || !Number.isSafeInteger(receipt.leafIndex)
+    || receipt.leafIndex < 0
+    || receipt.leafIndex >= 2 ** 32
+  ) {
+    return baseFail('INVALID_LEAF_INDEX');
+  }
+  if (typeof receipt.ephemeralKeyHex !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(receipt.ephemeralKeyHex)) {
+    return baseFail('INVALID_EPHEMERAL_KEY');
+  }
+  const ephemeralScalar = BigInt(receipt.ephemeralKeyHex);
+  if (ephemeralScalar <= 0n || ephemeralScalar >= SCALAR) return baseFail('INVALID_EPHEMERAL_KEY');
+  if (typeof receipt.leaf !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(receipt.leaf)) return baseFail('INVALID_LEAF');
+  const leafBig = BigInt(receipt.leaf);
+  if (leafBig <= 0n || leafBig >= FIELD) return baseFail('INVALID_LEAF');
+  if (typeof receipt.memo !== 'string' || !/^0x[0-9a-fA-F]{130}$/.test(receipt.memo)) return baseFail('INVALID_MEMO');
+  if (typeof receipt.to !== 'string' || !receipt.to.startsWith('bp1') || receipt.to.length < 100 || receipt.to.length > 220) {
+    return baseFail('INVALID_RECIPIENT');
+  }
+  if (typeof receipt.amountWei !== 'string' || !/^[1-9][0-9]*$/.test(receipt.amountWei)) {
     return baseFail('INVALID_AMOUNT');
   }
+  const expectedAmount = BigInt(receipt.amountWei);
+  if (expectedAmount <= 0n || expectedAmount >= VMAX) return baseFail('INVALID_AMOUNT');
 
   let verifiedValue: bigint | null = null;
   try {
-    const asset = poolAsset({ chainId: BigInt(receipt.chainId), pool: receipt.pool, token: receipt.token });
+    const asset = poolAsset({ chainId: 97n, pool: profile.pool, token: profile.token });
     verifiedValue = verifyPayment(zk, DECODER_KEYS, {
       to: receipt.to,
-      e: BigInt(receipt.ephemeralKeyHex),
+      e: ephemeralScalar,
       memo: receipt.memo,
-      leaf: BigInt(receipt.leaf),
+      leaf: leafBig,
       asset,
     });
   } catch {
@@ -371,7 +447,6 @@ export function verifyPrivateReceipt(
 
   let inCanonicalHistory: boolean | null = null;
   if (history !== undefined) {
-    const leafBig = BigInt(receipt.leaf);
     const matched = history.outputs.some(
       (out) => out.index === receipt.leafIndex
         && out.leaf === leafBig

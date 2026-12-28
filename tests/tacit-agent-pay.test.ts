@@ -3,8 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { curves, groth16 } from '../vendor/tacit/snarkjs-browser.js';
-import { makeEvmPoolZk } from '../vendor/tacit/dapp/evm-pool-zk.js';
+import { makeEvmPoolZk, poolAsset } from '../vendor/tacit/dapp/evm-pool-zk.js';
+import type { PrivateZkOptions } from '../vendor/tacit/dapp/evm-pool-zk.js';
+import { evmPoolKeys, sealNote } from '../vendor/tacit/dapp/evm-pool-wallet.js';
 import { poseidon2, poseidon3, poseidon4, poseidon5, poseidon7 } from '../vendor/tacit/dapp/vendor/tacit-poseidon.min.js';
+import { BSC97_BEP20_CHECKPOINT } from '../src/bsc97/bep20-checkpoint.ts';
 import {
   applySettledPaymentToHistory,
   createAgentWallet,
@@ -16,7 +19,7 @@ import {
 } from '../src/sdk/tacit-agent-pay.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const zk = makeEvmPoolZk({
+const zk = makeEvmPoolZk<PrivateZkOptions>({
   poseidon(values): bigint {
     switch (values.length) {
       case 2: return poseidon2(values);
@@ -45,6 +48,59 @@ test('tacit://pay URI round-trip validates bp1 stealth address, asset, and posit
   assert.throws(() => parseTacitPayUri(`tacit://pay?chain=1&asset=tusd&to=${seller.address}&amount=5`), /AGENT_PAY_UNSUPPORTED_CHAIN/);
   assert.throws(() => parseTacitPayUri(`tacit://pay?chain=97&asset=tusd&to=0x1234&amount=5`), /AGENT_PAY_INVALID_RECIPIENT/);
   assert.throws(() => parseTacitPayUri(`tacit://pay?chain=97&asset=tusd&to=${seller.address}&amount=0`), /AGENT_PAY_ZERO_AMOUNT/);
+  assert.throws(() => parseTacitPayUri(`tacit://pay?chain=97&asset=tusd&to=${seller.address}&amount=9999999999999999999999999999999999`), /AGENT_PAY_AMOUNT_OVERFLOW/);
+  assert.throws(() => parseTacitPayUri(`tacit://pay?chain=97&asset=tusd&to=${seller.address}&amount=5&amount=5000`), /AGENT_PAY_DUPLICATE_PARAM/);
+  const withEmptyId = parseTacitPayUri(`tacit://pay?chain=97&asset=tusd&to=${seller.address}&amount=5&id=`);
+  assert.ok(withEmptyId.invoiceId.startsWith('inv-'), 'empty id= must generate a non-empty invoiceId');
+});
+
+test('verifyPrivateReceipt and openIncomingReceipt reject forged pool/token bindings and malformed shapes safely', () => {
+  const seller = createAgentWallet();
+  const fakePool = '0x000000000000000000000000000000000000dead';
+  const fakeToken = '0x000000000000000000000000000000000000beef';
+  const asset = poolAsset({ chainId: 97n, pool: fakePool, token: fakeToken });
+  const dec = evmPoolKeys(zk, new Uint8Array(32).fill(7)).pool.decodeAddress(seller.address);
+  const e = 123456789n;
+  const note = sealNote(zk, { to: { V: dec.V, A: dec.A, N: dec.N }, value: 5n * 10n ** 18n, asset, e });
+  const forgedReceipt = {
+    schema: 'tacit-receipt/1' as const,
+    chainId: 97 as const,
+    pool: fakePool,
+    token: fakeToken,
+    assetSymbol: 'tUSD' as const,
+    to: seller.address,
+    amountWei: (5n * 10n ** 18n).toString(),
+    leafIndex: 0,
+    leaf: '0x' + note.leaf.toString(16).padStart(64, '0'),
+    memo: '0x' + Array.from(note.memo as Uint8Array, (b) => b.toString(16).padStart(2, '0')).join(''),
+    ephemeralKeyHex: '0x' + e.toString(16).padStart(64, '0'),
+    createdAt: new Date().toISOString(),
+  };
+
+  const forgedCheck = verifyPrivateReceipt(forgedReceipt);
+  assert.equal(forgedCheck.valid, false);
+  assert.equal(forgedCheck.unlocked, false);
+  assert.equal(forgedCheck.reason, 'POOL_OR_TOKEN_MISMATCH');
+  assert.equal(seller.openIncomingReceipt(forgedReceipt).owned, false);
+
+  // Malformed receipts without `to` or non-object shapes must fail closed without throwing
+  const missingTo = verifyPrivateReceipt({
+    schema: 'tacit-receipt/1',
+    chainId: 97,
+    assetSymbol: 'tUSD',
+    pool: BSC97_BEP20_CHECKPOINT.pool,
+    token: BSC97_BEP20_CHECKPOINT.bep20Contract,
+    leafIndex: 0,
+    ephemeralKeyHex: '0x' + '11'.repeat(32),
+    leaf: '0x' + '22'.repeat(32),
+    memo: '0x' + '33'.repeat(65),
+    amountWei: '5000000000000000000',
+  } as never);
+  assert.equal(missingTo.valid, false);
+  assert.equal(missingTo.reason, 'INVALID_RECIPIENT');
+  assert.equal(verifyPrivateReceipt(null as never).reason, 'INVALID_RECEIPT');
+  assert.equal(verifyPrivateReceipt([] as never).reason, 'INVALID_RECEIPT');
+  assert.equal(seller.openIncomingReceipt(null as never).owned, false);
 });
 
 test('full 2-agent anonymous P2P transfer (bp1 -> bp1) with real Groth16 BN254 proof, verifyPayment receipt, and tamper rejection', async () => {

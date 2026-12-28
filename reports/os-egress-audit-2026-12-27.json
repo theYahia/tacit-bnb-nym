@@ -1,0 +1,39 @@
+{
+  "schema": "tacit-live-cdp-egress-audit/1",
+  "completedAt": "2026-12-27T19:36:27.812Z",
+  "servedWithCompression": true,
+  "cspHeaderMatched": true,
+  "auditedWorkerTargets": 0,
+  "sixVectorBypass": {
+    "allBlocked": true,
+    "vectors": {
+      "fetch": "BLOCKED",
+      "xhr": "BLOCKED",
+      "beacon": "BLOCKED",
+      "eventsource": "BLOCKED",
+      "websocket": "BLOCKED",
+      "webrtc": "BLOCKED"
+    }
+  },
+  "liveNymSession": {
+    "scan": {
+      "chain": "0x61 (BSC Testnet 97)",
+      "root": "0x1f7fbac037282d00…1d956a6024",
+      "leaves": "4 leaves · 3 Transact events · 2 nullifiers",
+      "latency": "11346 ms RPC over Nym (35777 ms incl. tunnel)"
+    },
+    "echoRedacted": "Exit IP via Nym in 6014 ms (sha256: 0x58b89b13d924…)"
+  },
+  "egressCounters": {
+    "selfHttpRequests": 11,
+    "nymBootstrapRequests": 7,
+    "nymGatewayWssCount": 1,
+    "directRpcHttpRequests": 0,
+    "directEchoHttpRequests": 0,
+    "unknownExternalOrigins": [],
+    "directRpcWebSockets": [],
+    "nodeExternalTcpSockets": 0
+  },
+  "status": "PASS",
+  "secretHandling": "No raw IPs, gateway keys, private keys, notes, or witnesses recorded."
+}

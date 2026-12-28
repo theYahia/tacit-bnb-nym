@@ -12,18 +12,20 @@ Every metric below is backed by a redacted, commit-tracked JSON artifact in [`re
 - [`reports/live-bypass-2026-12-27.json`](./reports/live-bypass-2026-12-27.json) — 4-context bypass prevention & HTTP CSP proof (`gate: passed`, `3/3` echo diff, `0` direct responses, `0` fallback attempts)
 - [`reports/bsc97-live-e2e-2026-12-27.json`](./reports/bsc97-live-e2e-2026-12-27.json) — Full 5-tx BSC97 deploy + Deposit → Private Send → Public Exit broadcast 100% via Nym (`browserDirectRpcAttempts: 0`)
 - [`reports/bsc97-3flow-benchmark-2026-12-27.json`](./reports/bsc97-3flow-benchmark-2026-12-27.json) — 66-execution Direct vs Nym 3-flow latency benchmark (`60/60` warm PASS, `0` direct leaks)
+- [`reports/os-egress-audit-2026-12-27.json`](./reports/os-egress-audit-2026-12-27.json) — Live CDP + Node TCP socket egress audit on compressed `dist/` (`6/6` bypass vectors blocked, `1` Nym WSS gateway, `0` direct RPC/echo/unknown HTTP requests, `0` Node external sockets, `status: PASS`)
+- [`reports/agent-demo-2026-12-27.json`](./reports/agent-demo-2026-12-27.json) — Live Autonomous Shielded Payout Agent run via Nym (`0` external Node sockets, `0` browser direct RPC, real Groth16 proof verified locally, `status: PASS`)
 
 ### Official Nym Track Requirement Matrix (`NYM-01` .. `NYM-07`)
 
 | ID | Requirement | Weight | Status | Verifiable Evidence |
 |---|---|---:|:---:|---|
-| **NYM-01** | BNB Chain dApp working end-to-end on BNB Chain | 25% | **PASS** | Live Sourcify-verified `TransactVerifier` + `TacitEvmPool` on BSC Testnet (chain 97); 5 real txs (`deposit`, `privatePayment`, `publicWithdraw`) in [`reports/bsc97-live-e2e-2026-12-27.json`](./reports/bsc97-live-e2e-2026-12-27.json); interactive `/bsc97.html` + 14/14 local Anvil gate. |
-| **NYM-02** | Route application network traffic through real Nym mixnet | 30% | **PASS** | `@nymproject/mix-fetch` v3.1.2 (`forceTls: true`, cover traffic & Poisson timing ON); 0 direct RPC across all 5 live BSC97 txs and 66 benchmark runs; real-time `PerformanceObserver` traffic auditor on `/bsc97.html`. |
-| **NYM-03** | Outbound-flow inventory & every clearnet exception explained | 30% / 25% | **PASS** | Section 1 below (static origin, `validator.nymtech.net`, encrypted `wss:` gateway, labeled `/` diagnostic baseline; 0 telemetry/fonts/MetaMask RPC leaks). |
+| **NYM-01** | BNB Chain dApp working end-to-end on BNB Chain | 25% | **PASS** | Live Sourcify-verified `TransactVerifier` + `TacitEvmPool` on BSC Testnet (chain 97); 5 real txs (`deposit`, `privatePayment`, `publicWithdraw`); interactive `/bsc97.html` shielded wallet (Deposit/Send/Exit + encrypted `bp1` envelope) + EIP-1193 provider + autonomous payout agent + 14/14 local Anvil gate. |
+| **NYM-02** | Route application network traffic through real Nym mixnet | 30% | **PASS** | `@nymproject/mix-fetch` v3.1.2 (`forceTls: true`, cover traffic & Poisson timing ON); dual BSC97 RPC failover strictly via Nym (`publicnode.com` / `bnbchain.org`); 0 direct RPC across all 5 live BSC97 txs, 66 benchmark runs, and live CDP egress audit. |
+| **NYM-03** | Outbound-flow inventory & every clearnet exception explained | 30% / 25% | **PASS** | Section 1 below (static origin, `validator.nymtech.net`, encrypted `wss:` gateway, labeled `/` diagnostic baseline; 0 telemetry/fonts/MetaMask RPC leaks; WebRTC STUN/TURN blocked). |
 | **NYM-04** | Same-service echo IP comparison with and without mixnet | 25% | **PASS** | Section 2 below — `3/3` differing pairs in both `live:bypass` and `bsc97:bench` (`api64.ipify.org`, raw IPs redacted). |
-| **NYM-05** | Bypass detection / prevention negative control | 25% | **PASS** | Section 3 below — 3 independent layers: JS `fetch`/`XHR` guard (`0` attempts), pure HTTP CSP without JS guard (`0` direct responses while Nym succeeds), offline tunnel latch (`0` fallback attempts) + Node `node:diagnostics_channel` socket audit (`npm run audit:sockets`). |
-| **NYM-06** | Latency comparison across ≥3 real application flows | 25% | **PASS** | Section 4 below — 66 executions across `POOL_HISTORY`, `POOL_RECOVERY_READ_ONLY`, `POOL_RECEIPT_CONFIRMATION` (`60/60` warm PASS, alternating order, cold pair excluded). |
-| **NYM-07** | Use of the BNB stack | 20% | **PASS** | Verified Solidity contracts ([`contracts/`](./contracts/)), Sourcify match (`63939985` / `63939986`), BSC Testnet JSON-RPC (`0x61`), EIP-155 signing, EIP-55 addresses, canonical receipt/log verification, client-side Groth16 BN254 prover. |
+| **NYM-05** | Bypass detection / prevention negative control | 25% | **PASS** | Section 3 below — **6-vector non-writable JS guard** (`fetch`, `XHR`, `sendBeacon`, `EventSource`, `WebSocket→RPC`, `RTCPeerConnection`), pure HTTP CSP without JS guard (`/bypass-control.html`), offline tunnel latch (`0` fallback attempts), Node `net.client.socket` audit (`npm run audit:sockets`), and live CDP egress audit (`npm run audit:egress`). |
+| **NYM-06** | Latency comparison across ≥3 real application flows | 25% | **PASS** | Section 4 below — 66 executions across `POOL_HISTORY`, `POOL_RECOVERY_READ_ONLY`, `POOL_RECEIPT_CONFIRMATION` (`60/60` warm PASS, alternating order, cold pair excluded) + interactive 1× live browser probe on `/bsc97.html`. |
+| **NYM-07** | Use of the BNB stack | 20% | **PASS** | Verified Solidity 0.8.36 contracts + Foundry unit/fuzz/BEP-20/BN254 test suite (`contracts/test/TacitEvmPool.t.sol`), Sourcify match (`63939985` / `63939986`), dual BSC97 JSON-RPC (`0x61`), EIP-155 signing, EIP-1193 Nym provider (`viem`/`ethers`), adaptive chunked `eth_getLogs`, client-side Groth16 BN254 prover. |
 
 ---
 
@@ -145,11 +147,15 @@ Verified post-exit recipient balance: `300000000000000 wei` (`0.0003 tBNB`) exac
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund
 npm run typecheck
-npm test                                    # 515+ unit/protocol/UI tests
+npm run contracts:test                      # Foundry Solidity tests (native tBNB + BEP-20 + fuzz + Groth16 Verifier)
+npm test                                    # 530+ unit/protocol/guard/SDK/agent/UI/prod-serve tests
+npm run build && npm run prod:serve -- --compress  # Local production server with exact HTTP CSP & Brotli/gzip
 npm run live:preflight -- --chain-id 97     # Direct vs Nym preflight (read-only)
-npm run live:bypass -- --chain-id 97        # JS guard + HTTP CSP + offline fail-closed + 3/3 echo
-npm run bsc97:bench -- --pairs 10           # 66-execution 3-flow Direct vs Nym benchmark
+npm run live:bypass -- --chain-id 97        # 4-context JS guard + pure HTTP CSP + offline fail-closed + 3/3 echo
 npm run audit:sockets                       # Node diagnostics_channel 0-socket leak check
+npm run audit:egress                        # Live CDP + Node egress audit on compressed dist/ (6/6 bypass + live Nym)
+npm run bsc97:bench -- --pairs 10           # 66-execution 3-flow Direct vs Nym benchmark
+npm run agent:demo                          # Autonomous shielded payout agent via Nym + local Groth16 proof
 npm run local:gate                          # 14-step local Anvil E2E wallet gate
 ```
 

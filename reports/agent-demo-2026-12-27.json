@@ -1,0 +1,29 @@
+{
+  "schema": "tacit-nym-payout-agent/1",
+  "completedAt": "2026-12-27T19:37:18.159Z",
+  "mode": "dry-run",
+  "chainId": 97,
+  "pool": "0x1ec65568986f5379a4e9f41696fda1849e4cbaf3",
+  "route": "nym-mixnet-only",
+  "directNodeExternalSockets": 0,
+  "browserDirectRpcAttempts": 0,
+  "poolState": {
+    "leaves": 4,
+    "transactEvents": 3,
+    "nullifiers": 2,
+    "canonicalRoot": "0x1f7fbac037282d001aed8fc1227c0d64541b403a32f5ce4d512d891d956a6024",
+    "scanMs": 4927
+  },
+  "preparedAction": {
+    "kind": "shielded_deposit",
+    "amountWei": "1000000000000000",
+    "proveMs": 6491,
+    "verifiedLocally": true,
+    "proofSha256": "d48da4c8d3b09415e57c697d00362ee3069796a55838fc16de51080ea0e02e37",
+    "calldataBytes": 964,
+    "calldataSelector": "0xabca2b04",
+    "newMerkleRoot": "0x30032c6a137d0bcb18b54c56eb204f4ab5721a674e67a818a8bf3c31513ec0de",
+    "ephemeralRecipientPrefix": "bp1qgjuyfsr86w…"
+  },
+  "status": "PASS"
+}

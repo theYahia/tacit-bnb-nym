@@ -40,6 +40,14 @@ export interface PrivatePayoutBuild {
   verifyEffect(history: ProductionHistory): boolean;
 }
 
+export interface PrivatePaymentWithReceipt {
+  readonly build: PrivatePayoutBuild;
+  readonly paymentEphemeralHex: string;
+  readonly recipientLeafIndex: number;
+  readonly recipientLeafHex: string;
+  readonly recipientMemo: string;
+}
+
 export interface PublicExitHistoryEvent {
   readonly address: string;
   readonly blockHash: string;
@@ -139,6 +147,27 @@ export class ProductionPrivateWallet {
   }
   build(history: ProductionHistory, request: PayoutRequest, operation: PayoutOperation, pool: string, feeWei: bigint,
     chainId: bigint = 97n, token: string = ZERO, relayer: string = ZERO): PrivatePayoutBuild {
+    return this.#buildInternal(history, request, operation, pool, feeWei, chainId, token, relayer).build;
+  }
+  buildPaymentWithReceipt(history: ProductionHistory, request: PayoutRequest, pool: string, feeWei: bigint,
+    chainId: bigint = 97n, token: string = ZERO, relayer: string = ZERO): PrivatePaymentWithReceipt {
+    const out = this.#buildInternal(history, request, 'payment', pool, feeWei, chainId, token, relayer);
+    return Object.freeze({
+      build: out.build,
+      paymentEphemeralHex: '0x' + out.paymentE.toString(16).padStart(64, '0'),
+      recipientLeafIndex: out.recipientLeafIndex,
+      recipientLeafHex: '0x' + out.recipientLeaf.toString(16).padStart(64, '0'),
+      recipientMemo: out.recipientMemo,
+    });
+  }
+  #buildInternal(history: ProductionHistory, request: PayoutRequest, operation: PayoutOperation, pool: string, feeWei: bigint,
+    chainId: bigint = 97n, token: string = ZERO, relayer: string = ZERO): {
+      readonly build: PrivatePayoutBuild;
+      readonly paymentE: bigint;
+      readonly recipientLeafIndex: number;
+      readonly recipientLeaf: bigint;
+      readonly recipientMemo: string;
+    } {
     if (chainId !== 97n && chainId !== 1337n) throw new Error('PRIVATE_REQUEST');
     history = snapshotHistory(history);
     request = { recipient: request.recipient, amount: request.amount, amountWei: request.amountWei };
@@ -199,7 +228,7 @@ export class ProductionPrivateWallet {
     const signals = Object.freeze([...built.publicSignals]);
     const expected = outputs.map((output, slot) => ({ index: history.leaves.length + slot,
       leaf: output === null ? 0n : zk.leafOf(asset, output.v, output.npk, output.rho), memo: memos[slot] }));
-    return Object.freeze({
+    const build: PrivatePayoutBuild = Object.freeze({
       get request(): WitnessRequest { return structuredClone(witnessRequest); },
       quote: Object.freeze({ balanceWei, feeWei, changeWei }), extData, publicSignals: signals,
       verifyEffect: (canonical: ProductionHistory): boolean => {
@@ -218,5 +247,12 @@ export class ProductionPrivateWallet {
         } catch { return false; }
       },
     });
+    return {
+      build,
+      paymentE,
+      recipientLeafIndex: expected[0]?.index ?? history.leaves.length,
+      recipientLeaf: expected[0]?.leaf ?? 0n,
+      recipientMemo: expected[0]?.memo ?? '0x',
+    };
   }
 }

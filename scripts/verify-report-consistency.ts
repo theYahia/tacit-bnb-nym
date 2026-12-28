@@ -42,6 +42,7 @@ const manifest = await readJson('reports/manifest.json') as {
   readonly benchmark: string;
   readonly nativeE2e: string;
   readonly bep20RelayerE2e?: string;
+  readonly agentP2pLive?: string;
   readonly agent: string;
   readonly airlock?: string;
 };
@@ -80,6 +81,16 @@ if (manifest.bep20RelayerE2e) {
   const poolAddr = String((bep20.contracts as Record<string, unknown>).pool);
   assert.ok(routingReport.toLowerCase().includes(poolAddr.toLowerCase()), `ROUTING-REPORT.md must reference BEP-20 pool ${poolAddr}`);
   assert.ok(readme.toLowerCase().includes(poolAddr.toLowerCase()), `README.md must reference BEP-20 pool ${poolAddr}`);
+}
+
+if (manifest.agentP2pLive) {
+  const agentP2p = await readJson(`reports/${manifest.agentP2pLive}`);
+  assert.equal(agentP2p.status, 'PASS', 'Agent P2P live report must be PASS');
+  assert.equal(agentP2p.browserDirectRpcAttempts, 0, 'Agent P2P live must have 0 direct RPC attempts');
+  assert.ok(Number(agentP2p.auditedWorkerTargets ?? 0) >= 1, 'Agent P2P live must prove auditedWorkerTargets >= 1');
+  const p2pHash = String(((agentP2p.txs as Record<string, Record<string, unknown>>).agentPrivateP2pPayment).hash);
+  assert.ok(routingReport.toLowerCase().includes(p2pHash.toLowerCase()), `ROUTING-REPORT.md must reference Agent P2P tx ${p2pHash}`);
+  assert.ok(readme.toLowerCase().includes(p2pHash.toLowerCase()), `README.md must reference Agent P2P tx ${p2pHash}`);
 }
 
 if (manifest.airlock) {

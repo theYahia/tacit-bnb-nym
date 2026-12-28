@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { handleMcpRequest, MCP_TOOLS } from '../scripts/tacit-mcp-server.ts';
 import { validateProxyPayload } from '../scripts/nym-rpc-proxy.ts';
 
-test('MCP server handles initialize, tools/list, policy evaluation, Multicall3 encoding, and egress boundaries', async () => {
+test('MCP server exposes 9 tools and handles policy, Multicall3, egress, and anonymous Agent P2P flow end-to-end', async () => {
   const init = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' });
   assert.ok(init && typeof init.result === 'object' && init.result !== null);
   assert.equal((init.result as { protocolVersion: string }).protocolVersion, '2024-11-05');
 
   const list = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-  assert.equal(((list?.result as { tools: unknown[] }).tools).length, MCP_TOOLS.length);
+  assert.equal(((list?.result as { tools: unknown[] }).tools).length, 9);
+  assert.equal(MCP_TOOLS.length, 9);
 
   // Policy pass
   const polOk = await handleMcpRequest({
@@ -43,6 +44,46 @@ test('MCP server handles initialize, tools/list, policy evaluation, Multicall3 e
   const egData = JSON.parse(((eg?.result as { content: { text: string }[] }).content[0]).text) as { guardVectors: string[]; supportedNetworks: Record<string, unknown> };
   assert.equal(egData.guardVectors.length, 9);
   assert.ok('opbnb-testnet' in egData.supportedNetworks);
+
+  // Agent P2P: create stealth identity -> create invoice -> private Groth16 pay -> stateless verify receipt!
+  const idResp = await handleMcpRequest({
+    jsonrpc: '2.0', id: 7, method: 'tools/call',
+    params: { name: 'nym_agent_create_identity', arguments: { backupPassphrase: 'agent-secret-passphrase' } },
+  });
+  const idData = JSON.parse(((idResp?.result as { content: { text: string }[] }).content[0]).text) as { address: string; encryptedEnvelope: string; publicEvmAddressExposed: boolean };
+  assert.match(idData.address, /^bp1[023456789acdefghjklmnpqrstuvwxyz]{100,220}$/);
+  assert.equal(idData.publicEvmAddressExposed, false);
+  assert.ok(idData.encryptedEnvelope.includes('"kdf":"pbkdf2"'));
+
+  const invResp = await handleMcpRequest({
+    jsonrpc: '2.0', id: 8, method: 'tools/call',
+    params: { name: 'nym_agent_create_invoice', arguments: { assetSymbol: 'tUSD', amount: '5', memo: 'mcp-tool-call', to: idData.address } },
+  });
+  const invData = JSON.parse(((invResp?.result as { content: { text: string }[] }).content[0]).text) as { uri: string; invoice: { to: string; amountWei: string } };
+  assert.ok(invData.uri.startsWith('tacit://pay?'));
+  assert.equal(invData.invoice.to, idData.address);
+  assert.equal(invData.invoice.amountWei, '5000000000000000000');
+
+  const payResp = await handleMcpRequest({
+    jsonrpc: '2.0', id: 9, method: 'tools/call',
+    params: { name: 'nym_agent_pay_private', arguments: { assetSymbol: 'tUSD', amount: '5', memo: 'mcp-tool-call' } },
+  });
+  const payData = JSON.parse(((payResp?.result as { content: { text: string }[] }).content[0]).text) as {
+    summary: { status: string; directNodeExternalSockets: number; settlement: { groth16VerifiedLocally: boolean } };
+    receipt: Record<string, unknown>;
+  };
+  assert.equal(payData.summary.status, 'PASS');
+  assert.equal(payData.summary.directNodeExternalSockets, 0);
+  assert.equal(payData.summary.settlement.groth16VerifiedLocally, true);
+
+  const verResp = await handleMcpRequest({
+    jsonrpc: '2.0', id: 10, method: 'tools/call',
+    params: { name: 'nym_agent_verify_receipt', arguments: { receipt: payData.receipt } },
+  });
+  const verData = JSON.parse(((verResp?.result as { content: { text: string }[] }).content[0]).text) as { valid: boolean; unlocked: boolean; verifiedAmountWei: string };
+  assert.equal(verData.valid, true);
+  assert.equal(verData.unlocked, true);
+  assert.equal(verData.verifiedAmountWei, '5000000000000000000');
 });
 
 test('Nym RPC proxy payload validator handles single and batch JSON-RPC requests safely', () => {

@@ -1,0 +1,55 @@
+{
+  "schema": "tacit-bsc97-agent-p2p-live/1",
+  "completedAt": "2026-12-28T10:28:50.634Z",
+  "chainId": 97,
+  "route": "browser-nym-mixnet-only",
+  "browserDirectRpcAttempts": 0,
+  "auditedWorkerTargets": 1,
+  "pool": "0x4486e029c2c4be9eda8c83e423e35339ce731f84",
+  "bep20Contract": "0xeac9e05551158646c820b7aacc46aceae2bc4fb0",
+  "assetSymbol": "tUSD",
+  "canonicalRoot": "0x304c3a7b7a1ecff8bdfd211e86ff29d9d47cf733760c18065ed22ce362bffa8c",
+  "leavesCount": 8,
+  "poolBalanceWei": "95000000000000000000",
+  "invoice": {
+    "invoiceId": "inv-648512406152",
+    "uriScheme": "tacit://pay",
+    "amount": "5",
+    "amountWei": "5000000000000000000",
+    "memo": "agent-p2p-inference-job-01",
+    "sellerBp1Prefix": "bp1qwvz32vy67a…",
+    "buyerBp1Prefix": "bp1qw4tm47x8xt…",
+    "publicAgentEvmAddressExposed": false
+  },
+  "txs": {
+    "agentBuyerDeposit": {
+      "hash": "0xc02a9b89d2dd84f58601724c7c8ac7dfca9b680d1c87c359acf31e97bf7cddc0",
+      "url": "https://testnet.bscscan.com/tx/0xc02a9b89d2dd84f58601724c7c8ac7dfca9b680d1c87c359acf31e97bf7cddc0",
+      "blockNumber": "0x901835f",
+      "blockHash": "0x94aac02a345d887aba5c05120fb6597939d2cfcb4a9647fed328ae06347239fc",
+      "gasUsed": "0x5552b"
+    },
+    "agentPrivateP2pPayment": {
+      "hash": "0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e",
+      "url": "https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e",
+      "blockNumber": "0x9018386",
+      "blockHash": "0x4ec94b18b05eab7baefdc7e124e08c34ad2d98c59bd8f96b159fdf92ce08a3d0",
+      "gasUsed": "0x56005"
+    }
+  },
+  "cryptographicProof": {
+    "proveMs": 6492,
+    "statelessVerifyPaymentPassed": true,
+    "inCanonicalOnChainHistory": true,
+    "sellerViewKeyOpenPassed": true,
+    "verifiedAmountWei": "5000000000000000000",
+    "sellerInboxBalanceWei": "5000000000000000000",
+    "buyerPrivateChangeWei": "20000000000000000000",
+    "leafIndex": 6,
+    "leafCommitment": "0x1c518a5fdbdc8c0937776d5cee895944aee38b14dfaf7607737fa4fdb2fc6275",
+    "memoSha256": "d7adfbb731a71082ee3509177af9b929806c73bdc7a957d4d8bb331e7b46180c"
+  },
+  "totalGasSpentWei": "701744000000000",
+  "secretHandling": "No private keys, identities, ephemeral scalars, witnesses or raw IPs recorded.",
+  "status": "PASS"
+}

@@ -4,19 +4,27 @@
   "outputDirectory": "dist",
   "headers": [
     {
-      "source": "/(protected|bypass-control|bsc97).html",
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-DNS-Prefetch-Control", "value": "off" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(), camera=(), interest-cohort=()" }
+      ]
+    },
+    {
+      "source": "/(|index\\.html|protected\\.html|bypass-control\\.html|bsc97\\.html)",
       "headers": [
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://validator.nymtech.net wss:; worker-src 'self' blob:; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'"
         },
-        { "key": "Cache-Control", "value": "no-store" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" }
+        { "key": "Cache-Control", "value": "no-store" }
       ]
     },
     {
-      "source": "/assets/production-worker-(.*).js",
+      "source": "/assets/production-worker-(.*)\\.js",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -26,7 +34,7 @@
       ]
     },
     {
-      "source": "/assets/sdk-worker-(.*).js",
+      "source": "/assets/sdk-worker-(.*)\\.js",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -36,14 +44,14 @@
       ]
     },
     {
-      "source": "/assets/(.*).wasm",
+      "source": "/assets/(.*)\\.wasm",
       "headers": [
         { "key": "Content-Type", "value": "application/wasm" },
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
-      "source": "/assets/(.*).zkey",
+      "source": "/assets/(.*)\\.zkey",
       "headers": [
         { "key": "Content-Type", "value": "application/octet-stream" },
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }

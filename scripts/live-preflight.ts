@@ -30,7 +30,7 @@ try {
   page.on('request', (request) => log.push({ kind: 'request', url: request.url(), method: request.method(), resourceType: request.resourceType() }));
   page.on('requestfailed', (request) => log.push({ kind: 'requestfailed', url: request.url(), failure: request.failure() }));
   page.on('websocket', (socket) => log.push({ kind: 'websocket', url: socket.url() }));
-  await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  await page.goto('http://127.0.0.1:4173/preflight.html', { waitUntil: 'networkidle' });
   const result: Preflight = await Promise.race([
     page.evaluate<Preflight>("(async () => { const m = await import('/src/diagnostics/preflight.ts'); return await m.runPreflight(); })()"),
     deadline(),

@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
-import { PROTECTED_CSP, workerCsp } from '../src/protected/csp.ts';
+import { isProtectedDocumentPath, PROTECTED_CSP, SECURITY_HEADERS, workerCsp } from '../src/protected/csp.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -76,10 +76,9 @@ export async function startLocalProdServer(options: LocalProdServerOptions = {})
       const ext = extname(fullPath).toLowerCase();
       const headers: Record<string, string> = {
         'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream',
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
+        ...SECURITY_HEADERS,
       };
-      if (relPath === '/protected.html' || relPath === '/bypass-control.html' || relPath === '/bsc97.html') {
+      if (isProtectedDocumentPath(relPath)) {
         headers['Content-Security-Policy'] = PROTECTED_CSP;
         headers['Cache-Control'] = 'no-store';
       } else {
@@ -155,10 +154,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     origin: running.origin,
     compress,
     routes: {
-      landing: `${running.origin}/`,
+      console: `${running.origin}/`,
       bsc97: `${running.origin}/bsc97.html`,
-      protected: `${running.origin}/protected.html`,
       bypassControl: `${running.origin}/bypass-control.html`,
+      preflight: `${running.origin}/preflight.html`,
+      protected: `${running.origin}/protected.html`,
     },
   }, null, 2));
   const stop = (): void => { void running.close().then(() => { process.exit(0); }); };

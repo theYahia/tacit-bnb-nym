@@ -118,7 +118,7 @@ async function main() {
     if (path.includes('..') || path.includes('\\') || path.includes('?')) throw new Error('PATH');
     const file = path === '/' ? 'index.html' : path.slice(1);
     if (!/^[a-zA-Z0-9_./-]+$/.test(file)) throw new Error('PATH');
-    if (file === 'protected.html' || file === 'bypass-control.html' || file === 'bsc97.html') response.setHeader('Content-Security-Policy', PROTECTED_CSP);
+    if (file === 'index.html' || file === 'protected.html' || file === 'bypass-control.html' || file === 'bsc97.html') response.setHeader('Content-Security-Policy', PROTECTED_CSP);
     else if (/^assets\/production-worker-[a-zA-Z0-9_-]+\.js$/.test(file)) response.setHeader('Content-Security-Policy', PROOF_WORKER_CSP);
     response.setHeader('Content-Type', MIME[extname(file).toLowerCase()] ?? 'application/octet-stream');
     response.end(await readFile(resolve(distDir, file)));

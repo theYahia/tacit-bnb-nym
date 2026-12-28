@@ -56,14 +56,18 @@ test('local production server with Brotli/gzip compression passes CSP, 6-vector 
       }
     });
 
-    // 1. /bsc97.html HTTP CSP + Desktop layout + 6-vector bypass + envelope + Groth16 proving
+    // 1. / and /bsc97.html HTTP CSP + X-DNS-Prefetch-Control + 9-vector bypass + envelope + Groth16 proving
+    const rootResp = await page.goto(`${prod.origin}/`, { waitUntil: 'load' });
+    assert.equal(await rootResp?.headerValue('content-security-policy'), PROTECTED_CSP);
+    assert.equal(await rootResp?.headerValue('x-dns-prefetch-control'), 'off');
     const bscResp = await page.goto(`${prod.origin}/bsc97.html`, { waitUntil: 'load' });
     assert.equal(await bscResp?.headerValue('content-security-policy'), PROTECTED_CSP);
+    assert.equal(await bscResp?.headerValue('x-dns-prefetch-control'), 'off');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'desktop overflow on /bsc97.html');
 
     await page.click('#btn-bypass-check');
-    await page.waitForFunction(() => document.getElementById('m-guard-webrtc')?.getAttribute('data-ok') === 'true');
-    for (const id of ['m-guard-fetch', 'm-guard-xhr', 'm-guard-beacon', 'm-guard-sse', 'm-guard-ws', 'm-guard-webrtc']) {
+    await page.waitForFunction(() => document.getElementById('m-guard-iframe')?.getAttribute('data-ok') === 'true');
+    for (const id of ['m-guard-fetch', 'm-guard-xhr', 'm-guard-beacon', 'm-guard-sse', 'm-guard-ws', 'm-guard-webrtc', 'm-guard-wt', 'm-guard-worker', 'm-guard-iframe']) {
       assert.equal(await page.locator(`#${id}`).textContent(), 'BLOCKED', `${id} must be BLOCKED`);
     }
 

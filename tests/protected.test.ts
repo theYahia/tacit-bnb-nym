@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProtectedTransport, protectedTransport, RpcCallError, TESTNET_RPC, TESTNET_RPC_ALTERNATE, SDK_CLEANUP_DEADLINE_MS } from '../src/protected/transport.ts';
 import { isTransientTopologyError } from '../src/protected/nym-live.ts';
-import { directAllowed, wsAllowed } from '../src/protected/guard.ts';
+import { directAllowed, harvestNymTopologyText, workerScriptAllowed, wsAllowed } from '../src/protected/guard.ts';
 import { validateTestnetRpcUrl } from '../src/protected/nym-live.ts';
 import { PROTECTED_CSP } from '../src/protected/csp.ts';
 
@@ -18,13 +18,21 @@ test('direct guard accepts only application origin and exact HTTPS bootstrap', (
   assert.equal(directAllowed('https://validator.nymtech.net/api/v1', origin), true);
   for (const url of [TESTNET_RPC, TESTNET_RPC_ALTERNATE, 'https://api64.ipify.org', 'https://validator.nymtech.net.evil.org', 'http://validator.nymtech.net', 'https://user:password@validator.nymtech.net']) assert.equal(directAllowed(url, origin), false);
 });
-test('websocket guard allows encrypted Nym gateways and blocks insecure ws: or clearnet RPC/echo wss:', () => {
+test('websocket guard allows topology-verified/Nym-port gateways and blocks unlisted RPC/arbitrary wss:', () => {
   const origin = 'https://app.example';
+  const learned = new Set<string>(['gw.custom-operator.example']);
   assert.equal(wsAllowed('wss://gateway-eu-01.nymtech.net:9001/', origin), true);
   assert.equal(wsAllowed('wss://198.51.100.10:9001/', origin), true);
+  assert.equal(wsAllowed('wss://198.51.100.10:9000/', origin), true);
+  assert.equal(wsAllowed('wss://gw.custom-operator.example/', origin, learned), true);
+  assert.equal(harvestNymTopologyText('{"host":"gw2.operator.net","ip_addresses":["203.0.113.42"]}'), 2);
+  assert.equal(wsAllowed('wss://gw2.operator.net/', origin), true);
+  assert.equal(wsAllowed('wss://203.0.113.42/', origin), true);
   for (const blocked of [
     'ws://gateway-eu-01.nymtech.net:9001/',
     'wss://bsc-testnet-rpc.publicnode.com',
+    'wss://bsc-testnet.drpc.org',
+    'wss://evil-telemetry.example/ws',
     'wss://data-seed-prebsc-1-s1.bnbchain.org:8545',
     'wss://api64.ipify.org',
     'wss://user:pass@gateway.nymtech.net:9001/',
@@ -32,6 +40,16 @@ test('websocket guard allows encrypted Nym gateways and blocks insecure ws: or c
   ]) assert.equal(wsAllowed(blocked, origin), false, blocked);
   assert.equal(wsAllowed('ws://127.0.0.1:4173/hmr', 'http://127.0.0.1:4173'), true);
   assert.equal(wsAllowed('ws://127.0.0.1:9999/other', 'http://127.0.0.1:4173'), false);
+});
+test('worker script guard permits only verified app workers and authorized Nym blob URLs', () => {
+  const origin = 'https://app.example';
+  const auth = new Set<string>(['blob:https://app.example/nym-worker-uuid']);
+  assert.equal(workerScriptAllowed('/assets/production-worker-Ab12_.js', origin, auth), true);
+  assert.equal(workerScriptAllowed('/src/tacit/production-worker.ts', origin, auth), true);
+  assert.equal(workerScriptAllowed('blob:https://app.example/nym-worker-uuid', origin, auth), true);
+  assert.equal(workerScriptAllowed('blob:https://app.example/evil-worker', origin, auth), false);
+  assert.equal(workerScriptAllowed('/assets/other.js', origin, auth), false);
+  assert.equal(workerScriptAllowed('https://evil.example/worker.js', origin, auth), false);
 });
 test('live Nym RPC endpoint validation permits only allowlisted BSC97 RPCs', () => {
   assert.equal(validateTestnetRpcUrl(TESTNET_RPC), TESTNET_RPC);

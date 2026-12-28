@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import type { Plugin, PreviewServer, ViteDevServer, UserConfig } from 'vite';
-import { PROTECTED_CSP, workerCsp } from './src/protected/csp.ts';
+import { isProtectedDocumentPath, PROTECTED_CSP, SECURITY_HEADERS, workerCsp } from './src/protected/csp.ts';
 import { consumedGraphPlugin } from './scripts/tacit-consumed-graph.ts';
 import { identifyFiles, identityDigest } from './scripts/tacit-release-identity.ts';
 import { RELEASE_IDENTITY_INPUTS } from './scripts/tacit-identity-inputs.ts';
@@ -8,8 +8,8 @@ import { RELEASE_IDENTITY_INPUTS } from './scripts/tacit-identity-inputs.ts';
 function protectedHeaders(): Plugin {
   const configure = (server: ViteDevServer | PreviewServer): void => {
     server.middlewares.use((request, response, next) => {
-      const path = request.url?.split('?')[0];
-      if (path === '/protected.html' || path === '/bypass-control.html' || path === '/bsc97.html') {
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) response.setHeader(k, v);
+      if (isProtectedDocumentPath(request.url)) {
         response.setHeader('Content-Security-Policy', PROTECTED_CSP);
         response.setHeader('Cache-Control', 'no-store');
       }
@@ -40,7 +40,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       target: 'es2022',
       outDir: localIntegration ? 'dist-local' : 'dist',
       emptyOutDir: true,
-      rollupOptions: { input: ['index.html', 'protected.html', 'bypass-control.html', 'bsc97.html'] },
+      rollupOptions: { input: ['index.html', 'protected.html', 'bypass-control.html', 'bsc97.html', 'preflight.html'] },
     },
   };
 });

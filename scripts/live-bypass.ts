@@ -79,7 +79,7 @@ try {
   browser = await launchHeadlessBrowser();
   const baselineContext = await browser.newContext();
   const baseline = await instrument(baselineContext, 'baseline');
-  await baseline.goto('http://127.0.0.1:4173/');
+  await baseline.goto('http://127.0.0.1:4173/preflight.html');
   const baselineResult = await baseline.evaluate<{ rpc: boolean; echo: boolean }>(`(async () => {
     const m = await import('/src/diagnostics/preflight.ts');
     const rpcRes = await fetch('${TESTNET_RPC}', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -102,8 +102,27 @@ try {
   policy = (await guardedResponse?.headerValue('content-security-policy')) === PROTECTED_CSP;
   await guarded.waitForFunction("document.querySelector('button') && Object.getOwnPropertyDescriptor(globalThis,'fetch')?.writable === false");
   const guardResult = await attempts(guarded);
-  controls.guard = { fetchBlocked: guardResult.fetch === 'DIRECT_TRANSPORT_BLOCKED', xhrBlocked: guardResult.xhr === 'DIRECT_TRANSPORT_BLOCKED' };
-  log.push({ label: 'guard', kind: 'result', value: guardResult });
+  const extendedGuard = await guarded.evaluate<Record<string, boolean>>(`(() => {
+    const blocked = (fn) => { try { fn(); return false; } catch (e) { return e instanceof Error && e.message === 'DIRECT_TRANSPORT_BLOCKED'; } };
+    return {
+      beaconBlocked: blocked(() => navigator.sendBeacon('${TESTNET_RPC}', '{}')),
+      sseBlocked: blocked(() => { new EventSource('${TESTNET_RPC}').close(); }),
+      wsUnlistedRpcBlocked: blocked(() => { new WebSocket('wss://bsc-testnet.drpc.org').close(); }),
+      webrtcBlocked: blocked(() => { new RTCPeerConnection().close(); }),
+      webTransportBlocked: typeof WebTransport === 'function' ? blocked(() => { new WebTransport('${TESTNET_RPC}'); }) : true,
+      iframeBlocked: blocked(() => { document.createElement('iframe'); }),
+      blobWorkerBlocked: blocked(() => {
+        const u = URL.createObjectURL(new Blob(['new WebSocket("wss://bsc-testnet-rpc.publicnode.com")'], { type: 'application/javascript' }));
+        try { new Worker(u).terminate(); } finally { URL.revokeObjectURL(u); }
+      }),
+    };
+  })()`);
+  controls.guard = {
+    fetchBlocked: guardResult.fetch === 'DIRECT_TRANSPORT_BLOCKED',
+    xhrBlocked: guardResult.xhr === 'DIRECT_TRANSPORT_BLOCKED',
+    ...extendedGuard,
+  };
+  log.push({ label: 'guard', kind: 'result', value: { guardResult, extendedGuard } });
   await guarded.setViewportSize({ width: 390, height: 844 });
   controls.mobileFits = !await guarded.evaluate('document.documentElement.scrollWidth > innerWidth');
   await guardedContext.close();

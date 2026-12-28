@@ -31,7 +31,7 @@ import { BSC97_POOL_CHECKPOINT } from '../src/bsc97/pool-checkpoint.ts';
 import type { PrivatePayoutBuild } from '../src/tacit/private-payout.ts';
 import { PAYOUT_TRANSACT_TOPIC, payoutCalldata } from '../src/protected/production-payout.ts';
 import { PROTECTED_CSP } from '../src/protected/csp.ts';
-import { TESTNET_RPC } from '../src/protected/transport.ts';
+import { OPBNB_TESTNET_RPCS, TESTNET_ECHO, TESTNET_RPCS } from '../src/protected/transport.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const ZERO = '0x0000000000000000000000000000000000000000';
@@ -56,6 +56,7 @@ export interface AgentReport {
   readonly route: 'nym-mixnet-only';
   readonly directNodeExternalSockets: number;
   readonly browserDirectRpcAttempts: number;
+  readonly auditedWorkerTargets?: number;
   readonly poolState: {
     readonly leaves: number;
     readonly transactEvents: number;
@@ -291,15 +292,41 @@ async function runCli(): Promise<void> {
   const server = await createServer({ root: ROOT, configFile: resolve(ROOT, 'vite.config.ts'), server: { host: '127.0.0.1', port: 4179, strictPort: true, hmr: false } });
   let browser;
   let browserDirectRpcAttempts = 0;
+  let auditedWorkerTargets = 0;
+  const blockedOrigins = new Set([
+    ...TESTNET_RPCS.map((u) => new URL(u).origin),
+    ...OPBNB_TESTNET_RPCS.map((u) => new URL(u).origin),
+    new URL(TESTNET_ECHO).origin,
+  ]);
+  const inspectUrl = (rawUrl: string): void => {
+    try { if (blockedOrigins.has(new URL(rawUrl).origin)) browserDirectRpcAttempts++; } catch { /* ignore */ }
+  };
   try {
     await server.listen();
     browser = await launchHeadlessBrowser();
     const context = await browser.newContext();
-    context.on('request', (req) => {
-      try { if (new URL(req.url()).origin === new URL(TESTNET_RPC).origin) browserDirectRpcAttempts++; } catch { /* ignore */ }
-    });
+    context.on('request', (req) => inspectUrl(req.url()));
     const page = await context.newPage();
     page.setDefaultTimeout(180_000);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    cdp.on('Network.requestWillBeSent', (e) => inspectUrl(e.request.url));
+    const pageCdpSend = cdp.send.bind(cdp) as unknown as (m: string, p?: Record<string, unknown>) => Promise<unknown>;
+    await pageCdpSend('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
+    cdp.on('Target.attachedToTarget' as never, ((attached: { sessionId: string; targetInfo: { type: string } }) => {
+      if (attached.targetInfo.type !== 'worker' && attached.targetInfo.type !== 'dedicated_worker') return;
+      auditedWorkerTargets++;
+      void pageCdpSend('Target.sendMessageToTarget', {
+        sessionId: attached.sessionId,
+        message: JSON.stringify({ id: auditedWorkerTargets * 10 + 1, method: 'Network.enable', params: {} }),
+      }).catch((): void => {});
+    }) as never);
+    cdp.on('Target.receivedMessageFromTarget' as never, ((msg: { message: string }) => {
+      try {
+        const parsed = JSON.parse(msg.message) as { method?: string; params?: { request?: { url: string } } };
+        if (parsed.method === 'Network.requestWillBeSent' && parsed.params?.request?.url) inspectUrl(parsed.params.request.url);
+      } catch { /* ignore */ }
+    }) as never);
     const resp = await page.goto('http://127.0.0.1:4179/bypass-control.html', { waitUntil: 'load' });
     if ((await resp?.headerValue('content-security-policy')) !== PROTECTED_CSP) throw new Error('AGENT_CSP_MISMATCH');
     console.error('[agent] Connecting Nym mixnet tunnel under strict HTTP CSP...');
@@ -327,6 +354,7 @@ async function runCli(): Promise<void> {
     const finalReport: AgentReport = {
       ...report,
       browserDirectRpcAttempts,
+      auditedWorkerTargets,
       status: report.directNodeExternalSockets === 0 && browserDirectRpcAttempts === 0 ? 'PASS' : 'LEAK_DETECTED',
     };
     await page.evaluate(async () => {

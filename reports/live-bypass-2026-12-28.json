@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "runId": "2026-12-27T19-37-35-597Z",
+  "runId": "2026-12-28T09-23-34-367Z",
   "evidence": "live-browser",
   "chainId": 97,
   "gate": "passed",
@@ -12,7 +12,14 @@
     },
     "guard": {
       "fetchBlocked": true,
-      "xhrBlocked": true
+      "xhrBlocked": true,
+      "beaconBlocked": true,
+      "sseBlocked": true,
+      "wsUnlistedRpcBlocked": true,
+      "webrtcBlocked": true,
+      "webTransportBlocked": true,
+      "iframeBlocked": true,
+      "blobWorkerBlocked": true
     },
     "mobileFits": true,
     "guardAbsent": true,
@@ -67,6 +74,6 @@
     "noDirectResponses": true,
     "noFallbackAttempts": true
   },
-  "rawSha256": "b14690a67d77912004dccfb220b878f5afeee308a365ba114b2315c728969e31",
+  "rawSha256": "fa0e6fd50092fc0f402110298ec3aa3b37d70cdb801acaa1edcd66c915ff40eb",
   "limitation": "Read-only controls, not full pool proof. No mocked responses. Raw logs retained locally outside repository. Chromium/Edge may emit only one CDP loadingFailed for two DOM connect-src violations; both exact destinations and zero direct responses are required. Broad encrypted WSS gateway allowance is a bootstrap exception. File is append-only by exclusive create, not tamper-proof storage."
 }

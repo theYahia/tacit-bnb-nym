@@ -32,6 +32,8 @@ jobs:
         run: npm run typecheck
       - name: Node socket egress audit
         run: npm run audit:sockets
+      - name: Report & evidence consistency check
+        run: npm run verify:reports
       - name: Unit and protocol tests
         run: npm test
       - name: Production build (dist/)

@@ -1,42 +1,59 @@
 {
-  "schema": "tacit-bsc97-3flow-benchmark/1",
-  "completedAt": "2026-12-27T18:34:50.436Z",
+  "schema": "tacit-bsc97-4flow-benchmark/2",
+  "completedAt": "2026-12-28T09:34:47.387Z",
   "chainId": 97,
   "rpc": "https://bsc-testnet-rpc.publicnode.com",
+  "alternateRpc": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+  "opBnbRpc": "https://opbnb-testnet-rpc.bnbchain.org",
   "echoService": "https://api64.ipify.org",
-  "pool": "0x1ec65568986f5379a4e9f41696fda1849e4cbaf3",
-  "fromBlock": "0x8ff90f1",
-  "toBlock": "0x8ff921b",
-  "withdrawalTxHash": "0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139",
+  "pool": "0x4486e029c2c4be9eda8c83e423e35339ce731f84",
+  "fromBlock": "0x9015c03",
+  "toBlock": "0x9015c8c",
+  "withdrawalTxHash": "0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b",
   "cspHeaderMatched": true,
-  "tunnelSetupMs": 14739,
+  "tunnelSetupMs": 21497,
   "nymDirectRpcAttempts": 0,
   "nymDirectEchoAttempts": 0,
+  "multicall3SpeedupRatio": 2.96,
+  "alternateRpcProbe": {
+    "ok": true,
+    "rpcUrl": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+    "chainId": "0x61",
+    "block": "0x901657a",
+    "elapsedMs": 18316.7
+  },
+  "opBnbProbe": {
+    "ok": true,
+    "rpcUrl": "https://opbnb-testnet-rpc.bnbchain.org",
+    "chainId": "0x15eb",
+    "block": "0xe3831b2",
+    "elapsedMs": 11157.7
+  },
   "echoComparison": {
     "pairs": 3,
     "differingPairs": 3,
     "results": [
       {
         "pair": 1,
-        "directMs": 875.2,
-        "nymMs": 13198.4,
+        "directMs": 773.9,
+        "nymMs": 5897.1,
         "ipDiffers": true
       },
       {
         "pair": 2,
-        "directMs": 227.2,
-        "nymMs": 604,
+        "directMs": 217,
+        "nymMs": 903.7,
         "ipDiffers": true
       },
       {
         "pair": 3,
-        "directMs": 240.4,
-        "nymMs": 536.3,
+        "directMs": 238.7,
+        "nymMs": 774.6,
         "ipDiffers": true
       }
     ]
   },
-  "plannedExecutions": 66,
+  "plannedExecutions": 88,
   "warmPairs": 10,
   "warmSummary": [
     {
@@ -46,10 +63,10 @@
       "attempted": 10,
       "succeeded": 10,
       "failed": 0,
-      "minMs": 924.3,
-      "medianMs": 1123.3,
-      "p95Ms": 2550,
-      "maxMs": 2550
+      "minMs": 808.6,
+      "medianMs": 829.6,
+      "p95Ms": 947.6,
+      "maxMs": 947.6
     },
     {
       "flowId": "POOL_HISTORY",
@@ -58,10 +75,10 @@
       "attempted": 10,
       "succeeded": 10,
       "failed": 0,
-      "minMs": 1921.5,
-      "medianMs": 2757.5,
-      "p95Ms": 3455.5,
-      "maxMs": 3455.5
+      "minMs": 4145,
+      "medianMs": 5869.3,
+      "p95Ms": 9285,
+      "maxMs": 9285
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
@@ -70,10 +87,10 @@
       "attempted": 10,
       "succeeded": 10,
       "failed": 0,
-      "minMs": 708.7,
-      "medianMs": 1048.5,
-      "p95Ms": 2161.4,
-      "maxMs": 2161.4
+      "minMs": 607.3,
+      "medianMs": 629.9,
+      "p95Ms": 651.6,
+      "maxMs": 651.6
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
@@ -82,10 +99,10 @@
       "attempted": 10,
       "succeeded": 10,
       "failed": 0,
-      "minMs": 1864.1,
-      "medianMs": 2272.1,
-      "p95Ms": 2484.3,
-      "maxMs": 2484.3
+      "minMs": 2755.4,
+      "medianMs": 3378,
+      "p95Ms": 5311.2,
+      "maxMs": 5311.2
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
@@ -94,10 +111,10 @@
       "attempted": 10,
       "succeeded": 10,
       "failed": 0,
-      "minMs": 726.2,
-      "medianMs": 911.5,
-      "p95Ms": 1530.8,
-      "maxMs": 1530.8
+      "minMs": 596,
+      "medianMs": 621.4,
+      "p95Ms": 731.1,
+      "maxMs": 731.1
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
@@ -106,162 +123,236 @@
       "attempted": 10,
       "succeeded": 10,
       "failed": 0,
-      "minMs": 1919,
-      "medianMs": 2489.7,
-      "p95Ms": 3424.2,
-      "maxMs": 3424.2
+      "minMs": 4363.4,
+      "medianMs": 5856.9,
+      "p95Ms": 6954.1,
+      "maxMs": 6954.1
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "scope": "successful_warm_only",
+      "attempted": 10,
+      "succeeded": 10,
+      "failed": 0,
+      "minMs": 197,
+      "medianMs": 210.8,
+      "p95Ms": 230.4,
+      "maxMs": 230.4
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "scope": "successful_warm_only",
+      "attempted": 10,
+      "succeeded": 10,
+      "failed": 0,
+      "minMs": 1672.8,
+      "medianMs": 1985.4,
+      "p95Ms": 2936.7,
+      "maxMs": 2936.7
     }
   ],
   "matchedWarmDeltas": [
     {
       "flowId": "POOL_HISTORY",
       "pairId": 1,
-      "nymMinusDirectMs": 758.5
+      "nymMinusDirectMs": 5220.5
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 1,
-      "nymMinusDirectMs": 1223.6
+      "nymMinusDirectMs": 2146.6
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 1,
-      "nymMinusDirectMs": 2310.4
+      "nymMinusDirectMs": 3902.2
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 1,
+      "nymMinusDirectMs": 2721
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 2,
-      "nymMinusDirectMs": 1197.5
+      "nymMinusDirectMs": 3315.4
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 2,
-      "nymMinusDirectMs": 60.4
+      "nymMinusDirectMs": 4678.6
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 2,
-      "nymMinusDirectMs": 1123.6
+      "nymMinusDirectMs": 5235.5
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 2,
+      "nymMinusDirectMs": 1773.3
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 3,
-      "nymMinusDirectMs": -133.1
+      "nymMinusDirectMs": 3461
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 3,
-      "nymMinusDirectMs": 1308.3
+      "nymMinusDirectMs": 2632.1
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 3,
-      "nymMinusDirectMs": 1446.2
+      "nymMinusDirectMs": 5898.5
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 3,
+      "nymMinusDirectMs": 2526.7
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 4,
-      "nymMinusDirectMs": 2118.4
+      "nymMinusDirectMs": 5056.7
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 4,
-      "nymMinusDirectMs": 1775.6
+      "nymMinusDirectMs": 2764
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 4,
-      "nymMinusDirectMs": 2334.4
+      "nymMinusDirectMs": 6223
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 4,
+      "nymMinusDirectMs": 1912.6
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 5,
-      "nymMinusDirectMs": 2531.2
+      "nymMinusDirectMs": 8460.6
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 5,
-      "nymMinusDirectMs": 1505.7
+      "nymMinusDirectMs": 3103.1
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 5,
-      "nymMinusDirectMs": 1590.3
+      "nymMinusDirectMs": 5055.3
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 5,
+      "nymMinusDirectMs": 1776.6
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 6,
-      "nymMinusDirectMs": 1214.3
+      "nymMinusDirectMs": 3904.1
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 6,
-      "nymMinusDirectMs": -37.9
+      "nymMinusDirectMs": 3670.4
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 6,
-      "nymMinusDirectMs": 1374
+      "nymMinusDirectMs": 5438.3
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 6,
+      "nymMinusDirectMs": 1858.4
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 7,
-      "nymMinusDirectMs": 1634.2
+      "nymMinusDirectMs": 5128.7
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 7,
-      "nymMinusDirectMs": 692
+      "nymMinusDirectMs": 4559.9
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 7,
-      "nymMinusDirectMs": 958.9
+      "nymMinusDirectMs": 3712
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 7,
+      "nymMinusDirectMs": 2409.8
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 8,
-      "nymMinusDirectMs": 1548.3
+      "nymMinusDirectMs": 5013.5
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 8,
-      "nymMinusDirectMs": 1290.2
+      "nymMinusDirectMs": 2743.9
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 8,
-      "nymMinusDirectMs": 2118.2
+      "nymMinusDirectMs": 5641.7
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 8,
+      "nymMinusDirectMs": 1451
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 9,
-      "nymMinusDirectMs": 1993.6
+      "nymMinusDirectMs": 3769.2
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 9,
-      "nymMinusDirectMs": 1224.3
+      "nymMinusDirectMs": 2816.6
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 9,
-      "nymMinusDirectMs": 1562.6
+      "nymMinusDirectMs": 4870.4
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 9,
+      "nymMinusDirectMs": 1759.5
     },
     {
       "flowId": "POOL_HISTORY",
       "pairId": 10,
-      "nymMinusDirectMs": 1640.5
+      "nymMinusDirectMs": 6347.7
     },
     {
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "pairId": 10,
-      "nymMinusDirectMs": 1174.2
+      "nymMinusDirectMs": 2585.8
     },
     {
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "pairId": 10,
-      "nymMinusDirectMs": 1756.1
+      "nymMinusDirectMs": 5311.9
+    },
+    {
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "pairId": 10,
+      "nymMinusDirectMs": 1758.7
     }
   ],
   "samples": [
@@ -271,7 +362,7 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1798.8
+      "elapsedMs": 1047.6
     },
     {
       "pairId": 0,
@@ -279,7 +370,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2319.7
+      "elapsedMs": 5853.7
     },
     {
       "pairId": 0,
@@ -287,7 +378,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 970.9
+      "elapsedMs": 634.1
     },
     {
       "pairId": 0,
@@ -295,7 +386,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 1856.8
+      "elapsedMs": 2610.7
     },
     {
       "pairId": 0,
@@ -303,7 +394,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 863.2
+      "elapsedMs": 606.3
     },
     {
       "pairId": 0,
@@ -311,7 +402,23 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2308.5
+      "elapsedMs": 3804.5
+    },
+    {
+      "pairId": 0,
+      "phase": "cold",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 218.6
+    },
+    {
+      "pairId": 0,
+      "phase": "cold",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 3170.5
     },
     {
       "pairId": 1,
@@ -319,7 +426,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1048.5
+      "elapsedMs": 608.8
     },
     {
       "pairId": 1,
@@ -327,7 +434,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2272.1
+      "elapsedMs": 2755.4
     },
     {
       "pairId": 1,
@@ -335,7 +442,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1113.8
+      "elapsedMs": 607.4
     },
     {
       "pairId": 1,
@@ -343,7 +450,23 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 3424.2
+      "elapsedMs": 4509.6
+    },
+    {
+      "pairId": 1,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 215.7
+    },
+    {
+      "pairId": 1,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 2936.7
     },
     {
       "pairId": 1,
@@ -351,7 +474,7 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1163
+      "elapsedMs": 832.6
     },
     {
       "pairId": 1,
@@ -359,7 +482,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 1921.5
+      "elapsedMs": 6053.1
     },
     {
       "pairId": 2,
@@ -367,7 +490,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 1919
+      "elapsedMs": 5856.9
     },
     {
       "pairId": 2,
@@ -375,7 +498,23 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 795.4
+      "elapsedMs": 621.4
+    },
+    {
+      "pairId": 2,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 1970.3
+    },
+    {
+      "pairId": 2,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 197
     },
     {
       "pairId": 2,
@@ -383,7 +522,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2910.8
+      "elapsedMs": 4145
     },
     {
       "pairId": 2,
@@ -391,7 +530,7 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1713.3
+      "elapsedMs": 829.6
     },
     {
       "pairId": 2,
@@ -399,7 +538,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 1864.1
+      "elapsedMs": 5311.2
     },
     {
       "pairId": 2,
@@ -407,7 +546,23 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1803.7
+      "elapsedMs": 632.6
+    },
+    {
+      "pairId": 3,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 230.4
+    },
+    {
+      "pairId": 3,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 2757.1
     },
     {
       "pairId": 3,
@@ -415,7 +570,7 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 2550
+      "elapsedMs": 814.2
     },
     {
       "pairId": 3,
@@ -423,7 +578,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2416.9
+      "elapsedMs": 4275.2
     },
     {
       "pairId": 3,
@@ -431,7 +586,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 808.5
+      "elapsedMs": 651.6
     },
     {
       "pairId": 3,
@@ -439,7 +594,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2116.8
+      "elapsedMs": 3283.7
     },
     {
       "pairId": 3,
@@ -447,7 +602,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 726.2
+      "elapsedMs": 598.7
     },
     {
       "pairId": 3,
@@ -455,39 +610,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2172.4
-    },
-    {
-      "pairId": 4,
-      "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 2484.3
-    },
-    {
-      "pairId": 4,
-      "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 708.7
-    },
-    {
-      "pairId": 4,
-      "phase": "warm",
-      "flowId": "POOL_RECEIPT_CONFIRMATION",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 3067.5
-    },
-    {
-      "pairId": 4,
-      "phase": "warm",
-      "flowId": "POOL_RECEIPT_CONFIRMATION",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 733.1
+      "elapsedMs": 6497.2
     },
     {
       "pairId": 4,
@@ -495,7 +618,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 3096.5
+      "elapsedMs": 5876.9
     },
     {
       "pairId": 4,
@@ -503,7 +626,71 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 978.1
+      "elapsedMs": 820.2
+    },
+    {
+      "pairId": 4,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 3371.3
+    },
+    {
+      "pairId": 4,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 607.3
+    },
+    {
+      "pairId": 4,
+      "phase": "warm",
+      "flowId": "POOL_RECEIPT_CONFIRMATION",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 6954.1
+    },
+    {
+      "pairId": 4,
+      "phase": "warm",
+      "flowId": "POOL_RECEIPT_CONFIRMATION",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 731.1
+    },
+    {
+      "pairId": 4,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 2112.8
+    },
+    {
+      "pairId": 4,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 200.2
+    },
+    {
+      "pairId": 5,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 626.2
+    },
+    {
+      "pairId": 5,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 3729.3
     },
     {
       "pairId": 5,
@@ -511,7 +698,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 965.1
+      "elapsedMs": 656.5
     },
     {
       "pairId": 5,
@@ -519,7 +706,23 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2555.4
+      "elapsedMs": 5711.8
+    },
+    {
+      "pairId": 5,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 208.8
+    },
+    {
+      "pairId": 5,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 1985.4
     },
     {
       "pairId": 5,
@@ -527,7 +730,7 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 924.3
+      "elapsedMs": 824.4
     },
     {
       "pairId": 5,
@@ -535,55 +738,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 3455.5
-    },
-    {
-      "pairId": 5,
-      "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 937.2
-    },
-    {
-      "pairId": 5,
-      "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 2442.9
-    },
-    {
-      "pairId": 6,
-      "phase": "warm",
-      "flowId": "POOL_HISTORY",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 2861.6
-    },
-    {
-      "pairId": 6,
-      "phase": "warm",
-      "flowId": "POOL_HISTORY",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 1647.3
-    },
-    {
-      "pairId": 6,
-      "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 2123.5
-    },
-    {
-      "pairId": 6,
-      "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 2161.4
+      "elapsedMs": 9285
     },
     {
       "pairId": 6,
@@ -591,7 +746,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2378.4
+      "elapsedMs": 6071.8
     },
     {
       "pairId": 6,
@@ -599,7 +754,87 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1004.4
+      "elapsedMs": 633.5
+    },
+    {
+      "pairId": 6,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 2069.2
+    },
+    {
+      "pairId": 6,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 210.8
+    },
+    {
+      "pairId": 6,
+      "phase": "warm",
+      "flowId": "POOL_HISTORY",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 4851.7
+    },
+    {
+      "pairId": 6,
+      "phase": "warm",
+      "flowId": "POOL_HISTORY",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 947.6
+    },
+    {
+      "pairId": 6,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 4308.3
+    },
+    {
+      "pairId": 6,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 637.9
+    },
+    {
+      "pairId": 7,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 219.4
+    },
+    {
+      "pairId": 7,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 2629.2
+    },
+    {
+      "pairId": 7,
+      "phase": "warm",
+      "flowId": "POOL_HISTORY",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 842.1
+    },
+    {
+      "pairId": 7,
+      "phase": "warm",
+      "flowId": "POOL_HISTORY",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 5970.8
     },
     {
       "pairId": 7,
@@ -607,7 +842,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1380.2
+      "elapsedMs": 645.9
     },
     {
       "pairId": 7,
@@ -615,7 +850,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2072.2
+      "elapsedMs": 5205.8
     },
     {
       "pairId": 7,
@@ -623,7 +858,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1530.8
+      "elapsedMs": 651.4
     },
     {
       "pairId": 7,
@@ -631,39 +866,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2489.7
-    },
-    {
-      "pairId": 7,
-      "phase": "warm",
-      "flowId": "POOL_HISTORY",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 1123.3
-    },
-    {
-      "pairId": 7,
-      "phase": "warm",
-      "flowId": "POOL_HISTORY",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 2757.5
-    },
-    {
-      "pairId": 8,
-      "phase": "warm",
-      "flowId": "POOL_RECEIPT_CONFIRMATION",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 3029.7
-    },
-    {
-      "pairId": 8,
-      "phase": "warm",
-      "flowId": "POOL_RECEIPT_CONFIRMATION",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 911.5
+      "elapsedMs": 4363.4
     },
     {
       "pairId": 8,
@@ -671,7 +874,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2751.1
+      "elapsedMs": 5869.3
     },
     {
       "pairId": 8,
@@ -679,7 +882,7 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1202.8
+      "elapsedMs": 855.8
     },
     {
       "pairId": 8,
@@ -687,7 +890,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2288.9
+      "elapsedMs": 3378
     },
     {
       "pairId": 8,
@@ -695,23 +898,39 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 998.7
+      "elapsedMs": 634.1
     },
     {
-      "pairId": 9,
+      "pairId": 8,
       "phase": "warm",
-      "flowId": "POOL_HISTORY",
-      "route": "direct",
-      "status": "succeeded",
-      "elapsedMs": 1039.1
-    },
-    {
-      "pairId": 9,
-      "phase": "warm",
-      "flowId": "POOL_HISTORY",
+      "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 3032.7
+      "elapsedMs": 6243.3
+    },
+    {
+      "pairId": 8,
+      "phase": "warm",
+      "flowId": "POOL_RECEIPT_CONFIRMATION",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 601.6
+    },
+    {
+      "pairId": 8,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 1672.8
+    },
+    {
+      "pairId": 8,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 221.8
     },
     {
       "pairId": 9,
@@ -719,7 +938,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1062.8
+      "elapsedMs": 629.9
     },
     {
       "pairId": 9,
@@ -727,7 +946,7 @@
       "flowId": "POOL_RECOVERY_READ_ONLY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2287.1
+      "elapsedMs": 3446.5
     },
     {
       "pairId": 9,
@@ -735,7 +954,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 790.9
+      "elapsedMs": 640.6
     },
     {
       "pairId": 9,
@@ -743,23 +962,39 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2353.5
+      "elapsedMs": 5511
     },
     {
-      "pairId": 10,
+      "pairId": 9,
       "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
-      "route": "nym",
-      "status": "succeeded",
-      "elapsedMs": 2376.3
-    },
-    {
-      "pairId": 10,
-      "phase": "warm",
-      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1202.1
+      "elapsedMs": 198.2
+    },
+    {
+      "pairId": 9,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 1957.7
+    },
+    {
+      "pairId": 9,
+      "phase": "warm",
+      "flowId": "POOL_HISTORY",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 832
+    },
+    {
+      "pairId": 9,
+      "phase": "warm",
+      "flowId": "POOL_HISTORY",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 4601.2
     },
     {
       "pairId": 10,
@@ -767,7 +1002,7 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2821.9
+      "elapsedMs": 5907.9
     },
     {
       "pairId": 10,
@@ -775,7 +1010,23 @@
       "flowId": "POOL_RECEIPT_CONFIRMATION",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1065.8
+      "elapsedMs": 596
+    },
+    {
+      "pairId": 10,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 1970.4
+    },
+    {
+      "pairId": 10,
+      "phase": "warm",
+      "flowId": "POOL_MULTICALL3_SNAPSHOT",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 211.7
     },
     {
       "pairId": 10,
@@ -783,7 +1034,7 @@
       "flowId": "POOL_HISTORY",
       "route": "nym",
       "status": "succeeded",
-      "elapsedMs": 2694.1
+      "elapsedMs": 7156.3
     },
     {
       "pairId": 10,
@@ -791,7 +1042,23 @@
       "flowId": "POOL_HISTORY",
       "route": "direct",
       "status": "succeeded",
-      "elapsedMs": 1053.6
+      "elapsedMs": 808.6
+    },
+    {
+      "pairId": 10,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "nym",
+      "status": "succeeded",
+      "elapsedMs": 3212.5
+    },
+    {
+      "pairId": 10,
+      "phase": "warm",
+      "flowId": "POOL_RECOVERY_READ_ONLY",
+      "route": "direct",
+      "status": "succeeded",
+      "elapsedMs": 626.7
     }
   ],
   "secretHandling": "No raw IPs, keys, identities, notes or witnesses recorded."

@@ -1,9 +1,9 @@
 {
-  "runId": "2026-12-27T18-59-17-413Z",
+  "runId": "2026-12-28T09-22-59-894Z",
   "browser": "159.0.8154.112",
   "schema": 1,
   "evidence": "live-browser",
-  "startedUtc": "2026-12-27T18:59:18.303Z",
+  "startedUtc": "2026-12-28T09:23:00.944Z",
   "sdk": "3.1.2",
   "coverTraffic": true,
   "poissonTraffic": true,
@@ -11,32 +11,32 @@
     {
       "route": "direct",
       "target": "rpc",
-      "utc": "2026-12-27T18:59:18.304Z",
-      "elapsedMs": 803.6000000014901,
+      "utc": "2026-12-28T09:23:00.945Z",
+      "elapsedMs": 555.9000000059605,
       "status": "passed",
       "value": "0x61"
     },
     {
       "route": "direct",
       "target": "echo",
-      "utc": "2026-12-27T18:59:19.107Z",
-      "elapsedMs": 1079.699999999255,
+      "utc": "2026-12-28T09:23:01.500Z",
+      "elapsedMs": 1099.3999999985099,
       "status": "passed",
       "value": "[redacted]"
     },
     {
       "route": "mixnet",
       "target": "rpc",
-      "utc": "2026-12-27T18:59:35.755Z",
-      "elapsedMs": 22721.60000000149,
+      "utc": "2026-12-28T09:23:11.108Z",
+      "elapsedMs": 14570.60000000149,
       "status": "passed",
       "value": "0x61"
     },
     {
       "route": "mixnet",
       "target": "echo",
-      "utc": "2026-12-27T18:59:58.476Z",
-      "elapsedMs": 16687,
+      "utc": "2026-12-28T09:23:25.678Z",
+      "elapsedMs": 8332.5,
       "status": "passed",
       "value": "[redacted]"
     }
@@ -45,6 +45,6 @@
     "details": "Private SDK log; tunnel readiness is not independent routing proof"
   },
   "gate": "passed",
-  "limitation": "Read-only viability only. Direct baseline is intentional. No pool, transactions, bypass proof, exit-IP correlation or three-flow latency evidence yet.",
+  "limitation": "Read-only transport preflight on the diagnostic landing page. Protected pool, bypass controls, and 3-flow benchmarks run on /bsc97.html and /bypass-control.html.",
   "echoIpsDiffer": true
 }

@@ -1,0 +1,54 @@
+{
+  "schema": "tacit-live-cdp-egress-audit/2",
+  "completedAt": "2026-12-28T09:21:44.872Z",
+  "servedWithCompression": true,
+  "cspHeaderMatched": true,
+  "dnsPrefetchOff": true,
+  "auditedWorkerTargets": 1,
+  "workerNetworkEvents": 16,
+  "sixVectorBypass": {
+    "allBlocked": true,
+    "vectors": {
+      "fetch": "BLOCKED",
+      "xhr": "BLOCKED",
+      "beacon": "BLOCKED",
+      "eventsource": "BLOCKED",
+      "websocket": "BLOCKED",
+      "webrtc": "BLOCKED",
+      "webtransport": "BLOCKED",
+      "worker": "BLOCKED",
+      "iframe": "BLOCKED"
+    }
+  },
+  "redTeamEscapeChecks": {
+    "allBlocked": true,
+    "checks": {
+      "unlistedRpcWss": true,
+      "webTransport": true,
+      "sharedWorker": true,
+      "iframeEscape": true,
+      "arbitraryBlobWorker": true
+    }
+  },
+  "liveNymSession": {
+    "scan": {
+      "chain": "0x61 (BSC97 · LIVE)",
+      "root": "0x1f7fbac03728…956a6024",
+      "leaves": "4 leaves · 3 txs · 2 spent",
+      "latency": "14178 ms (173036 ms cold)"
+    },
+    "echoRedacted": "Exit IP via Nym in 8696 ms (sha256: 0x1a0e4738eda8…)"
+  },
+  "egressCounters": {
+    "selfHttpRequests": 11,
+    "nymBootstrapRequests": 26,
+    "nymGatewayWssCount": 1,
+    "directRpcHttpRequests": 0,
+    "directEchoHttpRequests": 0,
+    "unknownExternalOrigins": [],
+    "directRpcWebSockets": [],
+    "nodeExternalTcpSockets": 0
+  },
+  "status": "PASS",
+  "secretHandling": "No raw IPs, gateway keys, private keys, notes, or witnesses recorded."
+}

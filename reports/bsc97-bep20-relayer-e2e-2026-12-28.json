@@ -1,0 +1,98 @@
+{
+  "schema": "tacit-bsc97-bep20-relayer-e2e/1",
+  "completedAt": "2026-12-28T09:14:08.807Z",
+  "chainId": 97,
+  "route": "browser-nym-mixnet-only",
+  "browserDirectRpcAttempts": 0,
+  "contracts": {
+    "verifier": "0x8961390716dcac383e7a2fe5fa7565bd5967effa",
+    "bep20Contract": "0xeac9e05551158646c820b7aacc46aceae2bc4fb0",
+    "tokenSymbol": "tUSD",
+    "tokenName": "Tacit Shielded USD",
+    "tokenUrl": "https://testnet.bscscan.com/address/0xeac9e05551158646c820b7aacc46aceae2bc4fb0",
+    "pool": "0x4486e029c2c4be9eda8c83e423e35339ce731f84",
+    "poolUrl": "https://testnet.bscscan.com/address/0x4486e029c2c4be9eda8c83e423e35339ce731f84",
+    "deployBlock": "0x9015c03",
+    "throughBlock": "0x9015c8c",
+    "canonicalRoot": "0x0e504c92a8e22cb31dbd16cfd7d4007358ae5fb7fa8bbe0bcbe2d33bb63f052a",
+    "leavesCount": 4,
+    "sourcifyToken": {
+      "status": "exact_match",
+      "matchId": "64023815",
+      "url": "https://repo.sourcify.dev/97/0xeAC9E05551158646c820B7AAcc46acEae2bC4fb0"
+    },
+    "sourcifyPool": {
+      "status": "exact_match",
+      "matchId": "64023824",
+      "url": "https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84"
+    }
+  },
+  "txs": {
+    "deployToken": {
+      "hash": "0x8c511d5206d78b56c4126f8399e16a646885bb2614d5bc16b0f32b8fdfb2c9b4",
+      "url": "https://testnet.bscscan.com/tx/0x8c511d5206d78b56c4126f8399e16a646885bb2614d5bc16b0f32b8fdfb2c9b4",
+      "blockNumber": "0x9015bf1",
+      "blockHash": "0x28a1bfcec94de59ee544ea5dc0763a5b23426f50d2feecd1bab6bba1634db9f0",
+      "gasUsed": "0x75116",
+      "contractAddress": "0xeac9e05551158646c820b7aacc46aceae2bc4fb0"
+    },
+    "deployPool": {
+      "hash": "0xe414811a1794281134b70bb65c66d64d6adfd9da4ae5f23bb1759acd8766704e",
+      "url": "https://testnet.bscscan.com/tx/0xe414811a1794281134b70bb65c66d64d6adfd9da4ae5f23bb1759acd8766704e",
+      "blockNumber": "0x9015c03",
+      "blockHash": "0xba910c75b1b9fbfc2a8b8556e6dbde04c1e0f82f2839bddd70fad50287dbe7b8",
+      "gasUsed": "0xce93f",
+      "contractAddress": "0x4486e029c2c4be9eda8c83e423e35339ce731f84"
+    },
+    "mint": {
+      "hash": "0xeec2b189e848f371fb41a474ad5908093982c5b9b5e9280542b9e6c9ff500f60",
+      "url": "https://testnet.bscscan.com/tx/0xeec2b189e848f371fb41a474ad5908093982c5b9b5e9280542b9e6c9ff500f60",
+      "blockNumber": "0x9015c08",
+      "blockHash": "0x9da3b335d8246c216ff29353b08dd49fb3429c1b0d9b86461d92cceb2130f2fb",
+      "gasUsed": "0x10a44",
+      "contractAddress": null
+    },
+    "approve": {
+      "hash": "0xd962944b54c211384ef75e59f826c5a248e36f692866b1734806b118e115af9e",
+      "url": "https://testnet.bscscan.com/tx/0xd962944b54c211384ef75e59f826c5a248e36f692866b1734806b118e115af9e",
+      "blockNumber": "0x9015c0c",
+      "blockHash": "0xfb3efaab88017d8dbfffe5cf1577628a21c480731526459a3f3d9736e6e159aa",
+      "gasUsed": "0xb37d",
+      "contractAddress": null
+    },
+    "deposit": {
+      "hash": "0xf2c071c20556b00837348cad2ea73f33222136cbcb4d22935e4d0d846b69efa5",
+      "url": "https://testnet.bscscan.com/tx/0xf2c071c20556b00837348cad2ea73f33222136cbcb4d22935e4d0d846b69efa5",
+      "blockNumber": "0x9015c38",
+      "blockHash": "0xa2246d0838b02ded43ea79af43c696b6f22be6685e3c4fc072c292ea43bd6701",
+      "gasUsed": "0x59827",
+      "contractAddress": null
+    },
+    "privateSend": {
+      "hash": "0x18b2eae67fea4d1cbaaafe82cd38deb89116bf21efe4a1fba9835dc570d0a38f",
+      "url": "https://testnet.bscscan.com/tx/0x18b2eae67fea4d1cbaaafe82cd38deb89116bf21efe4a1fba9835dc570d0a38f",
+      "blockNumber": "0x9015c5d",
+      "blockHash": "0xc8525abb2f17c80983554cc593b5841b1e8f958d152a8e05ae78ec6b09ce143b",
+      "gasUsed": "0x56029",
+      "contractAddress": null
+    },
+    "gaslessRelayerExit": {
+      "hash": "0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b",
+      "url": "https://testnet.bscscan.com/tx/0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b",
+      "blockNumber": "0x9015c8c",
+      "blockHash": "0x1038cb0c4c2b12c527d224072b7898092d17ae147ba28fc5b2edc38dd1f6e636",
+      "gasUsed": "0x58f33",
+      "contractAddress": null
+    }
+  },
+  "gaslessRelayerProof": {
+    "freshRecipient": "0xfff387aa5563aa3bd80dd14394930698d818b43a",
+    "freshRecipientNativeTbnbWei": "0",
+    "freshRecipientTusdReceivedWei": "29000000000000000000",
+    "relayerAddress": "0x5471ae65aaa7b694d25b403188e202b36d367c17",
+    "relayerFeeTusdWei": "1000000000000000000",
+    "poolResidualTusdWei": "70000000000000000000"
+  },
+  "totalGasSpentWei": "2523033000000000",
+  "secretHandling": "No private keys, identities, notes, witnesses or raw signed bytes recorded."
+}

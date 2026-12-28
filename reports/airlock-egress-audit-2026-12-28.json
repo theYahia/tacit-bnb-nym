@@ -1,0 +1,48 @@
+{
+  "schema": "tacit-os-airlock-audit/1",
+  "completedAt": "2026-12-28T09:22:27.244Z",
+  "mode": "chromium-dns-sinkhole-plus-proc-net-tcp",
+  "isolation": "Chromium C++ --host-resolver-rules=~NOTFOUND for all BNB RPC & Echo hosts + Linux /proc/net/tcp socket table audit + page/worker CDP",
+  "blockedHosts": [
+    "bsc-testnet-rpc.publicnode.com",
+    "data-seed-prebsc-1-s1.bnbchain.org",
+    "opbnb-testnet-rpc.bnbchain.org",
+    "api64.ipify.org"
+  ],
+  "resolvedBlockedIpv4Count": 9,
+  "negativeControlClearnetDirect": {
+    "allBlocked": true,
+    "probes": {
+      "primaryRpc": {
+        "blocked": true,
+        "detail": "Failed to fetch"
+      },
+      "alternateRpc": {
+        "blocked": true,
+        "detail": "Failed to fetch"
+      },
+      "opBnbRpc": {
+        "blocked": true,
+        "detail": "Failed to fetch"
+      },
+      "echo": {
+        "blocked": true,
+        "detail": "Failed to fetch"
+      }
+    }
+  },
+  "liveNymInsideAirlock": {
+    "cspHeaderMatched": true,
+    "auditedWorkerTargets": 1,
+    "directRpcHttpRequests": 0,
+    "directEchoHttpRequests": 0,
+    "osProcNetTcpBlockedMatches": 0,
+    "chain": "0x61 (BSC97 · LIVE)",
+    "root": "0x1f7fbac03728…956a6024",
+    "leaves": "4 leaves · 3 txs · 2 spent",
+    "latency": "10012 ms (34353 ms cold)",
+    "echoRedacted": "Exit IP via Nym in 6718 ms (sha256: 0xafe59b3e18d7…)"
+  },
+  "status": "PASS",
+  "secretHandling": "No raw IPs, gateway keys, private keys, or witnesses recorded."
+}

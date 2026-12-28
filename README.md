@@ -2,18 +2,19 @@
 
 [![CI](https://github.com/theYahia/tacit-bnb-nym/actions/workflows/ci.yml/badge.svg)](https://github.com/theYahia/tacit-bnb-nym/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](./LICENSE)
-[![Contracts: Sourcify Verified](https://img.shields.io/badge/BSC%20Testnet%2097-Sourcify%20Verified-brightgreen)](https://repo.sourcify.dev/97/0x1ec65568986F5379a4e9F41696fdA1849E4CBaF3)
+[![Contracts: 4× Sourcify Exact Match](https://img.shields.io/badge/BSC%20Testnet%2097-4%C3%97%20Sourcify%20Exact%20Match-brightgreen)](https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84)
 [![Nym Mixnet](https://img.shields.io/badge/Nym%20Mixnet-%40nymproject%2Fmix--fetch%203.1.2-c9ef65)](./ROUTING-REPORT.md)
 
 > **BNB Chain Privacy Hackathon — Nym Track (*Network Privacy for Wallets, Apps and Agents*)**
 >
-> **Why this matters:** Even a zero-knowledge privacy pool leaks your IP address, timing, and deposit↔withdraw correlation straight to the RPC provider unless network traffic travels through a mixnet. **Tacit × Nym** solves **both layers of the privacy stack**:
-> 1. **Network-Layer Privacy (Nym Mixnet):** Routes **100% of BNB Smart Chain (chain 97) JSON-RPC reads and signed transaction broadcasts through `@nymproject/mix-fetch` v3.1.2** (cover traffic + Poisson timing ON) under a **non-writable 6-vector JS transport guard + strict HTTP Content-Security-Policy**.
-> 2. **On-Chain Privacy (Groth16 BN254 Poseidon Pool):** Live, Sourcify-verified `TacitEvmPool` + `TransactVerifier` on BSC Testnet supporting shielded deposits, private transfers with encrypted change, and unlinkable public exits for both **native tBNB** and **BEP-20** assets.
+> **Why this matters:** Even a zero-knowledge privacy pool leaks your IP address, timing, and deposit↔withdraw correlation straight to the RPC provider unless network traffic travels through a mixnet—and fresh exit addresses still leak your identity when you fund them with gas. **Tacit × Nym** solves **all three layers**:
+> 1. **Network-Layer Privacy (Nym 3-Hop Mixnet):** Routes **100% of BNB Smart Chain (chain 97) & opBNB (chain 5611) JSON-RPC reads and signed tx broadcasts through `@nymproject/mix-fetch` v3.1.2** (cover traffic + Poisson timing ON) under a **non-writable 9-vector JS guard + strict HTTP CSP + page/worker CDP + OS-level airlock proof**.
+> 2. **On-Chain Privacy (Groth16 BN254 Poseidon Pools):** **4 Sourcify Exact-Match verified contracts** on BSC Testnet supporting shielded deposits, private transfers with encrypted change, and unlinkable exits for both **native `tBNB`** and **BEP-20 `tUSD`**—including a **live gasless relayer exit delivering `29 tUSD` to a fresh `0 tBNB` address** (`1 tUSD` ZK-bound relayer fee).
+> 3. **Universal Wallet, App & Agent Tooling:** Flagship `/` Console with **1-Click 60-Second Judge Audit** (0 tBNB required), **Multicall3 batching (`2.96×` faster over Nym)**, drop-in **EIP-1193 Nym BNB Provider**, fail-closed **Local Nym JSON-RPC Proxy** (verified live with Foundry `cast`), **MCP Server** for AI agents, and **Autonomous Shielded Payout Agent**.
 
-- **Full Nym Routing Report (`NYM-01`..`NYM-07` + 66-run benchmark + egress audits):** [`ROUTING-REPORT.md`](./ROUTING-REPORT.md)
+- **Full Nym Routing Report (`NYM-01`..`NYM-07` + 88-run 4-flow benchmark + OS airlock + 12 live txs):** [`ROUTING-REPORT.md`](./ROUTING-REPORT.md)
 - **User & Judge Quick-Run Guide:** [`USER-GUIDE.md`](./USER-GUIDE.md)
-- **Auditable Redacted Live JSON Receipts:** [`reports/`](./reports/)
+- **CI-Verified Redacted Live JSON Receipts:** [`reports/manifest.json`](./reports/manifest.json) · [`reports/`](./reports/)
 - **Verified Solidity Contracts & Foundry Tests:** [`contracts/`](./contracts/) (`TacitEvmPool.sol`, `TransactVerifier.sol`, `MockBep20.sol`, `TacitEvmPool.t.sol`)
 - **Third-Party Licenses & Demo Ceremony Notice:** [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
 
@@ -23,53 +24,62 @@
 
 | Pillar | Deliverable in This Repo | Privacy Guarantees |
 |---|---|---|
-| **Wallet** | **Live BSC97 Shielded Wallet** (`/bsc97.html`) + **Local Anvil Sandbox** (`/protected.html`) | Device-memory `bp1…` identity, PBKDF2 (600k) + AES-256-GCM encrypted backup envelope, live Nym shielded balance scan, Deposit / Private Send / Public Exit, offline EIP-155 signing (key buffer zeroed immediately), `0` MetaMask/extension RPC leaks. |
-| **App + SDK** | **Zero-Friction Live Telemetry Console** (`/bsc97.html`) + **EIP-1193 Nym BNB Provider** (`src/sdk/nym-bnb-provider.ts`) | Drop-in `viem` / `ethers` EIP-1193 provider with dual BSC97 RPC failover strictly through Nym, adaptive chunked `eth_getLogs`, live packet topology diagram, live `PerformanceObserver` + Nym RPC telemetry stream, live 1× 3-flow browser probe, and pure HTTP CSP control (`/bypass-control.html`). |
-| **Autonomous Agent** | **Shielded Payout Agent** (`scripts/tacit-payout-agent.ts`, `npm run agent:demo`) | Headless agent that monitors `TacitEvmPool` via Nym mixnet under strict HTTP CSP, enforces declarative payout policy caps, verifies canonical Merkle root & nullifiers, generates + verifies real Groth16 BN254 proofs locally, and audits `0` external Node TCP sockets via `node:diagnostics_channel`. |
+| **Wallet** | **Flagship Shielded Console** (`/` & `/bsc97.html`) + **Local Anvil Sandbox** (`/protected.html`) + **Local Nym RPC Proxy** (`npm run proxy:nym`) | Toggle live **tBNB** and **BEP-20 `tUSD`** pools, device-memory `bp1…` identity, PBKDF2 (600k) + AES-256-GCM encrypted backup envelope, Multicall3 live scan, Deposit / Private Send / Public & Gasless Exit, offline EIP-155 signing (key buffer zeroed), `0` MetaMask RPC leaks—OR point any external wallet/CLI (`cast`, Foundry, MetaMask Custom RPC) to `http://127.0.0.1:8545`! |
+| **App + SDK** | **1-Click 60s Judge Audit** (`/`) + **EIP-1193 Nym BNB Provider** (`src/sdk/nym-bnb-provider.ts`) + **Multicall3 Encoder** (`src/bnb/multicall3.ts`) | Drop-in `viem` / `ethers` EIP-1193 provider with **BSC Testnet (`0x61`) dual-RPC failover + opBNB Testnet (`0x15eb`)** strictly through Nym (never double-initializes WASM singleton), live Canvas2D ASCII mixnet topology, live `PerformanceObserver` + WSS gateway + RPC telemetry, pure HTTP CSP control (`/bypass-control.html`), and `/preflight.html` clearnet baseline. |
+| **Autonomous Agents** | **Shielded Payout Agent** (`npm run agent:demo`) + **AI Agent MCP Server** (`npm run agent:mcp`) | Headless agent monitors `TacitEvmPool` via Nym (`auditedWorkerTargets: 1`, `0` Node external sockets, `0` direct browser RPC), enforces policy caps, proves & verifies real Groth16 BN254 locally; zero-dep stdio **Model Context Protocol (MCP)** server exposes 5 fail-closed BNB+Nym privacy tools to any LLM agent. |
 
 ---
 
 ## Defense-in-Depth Network Privacy (Zero Direct RPC Leaks)
 
-1. **6-Vector Non-Writable JS Guard (`src/protected/guard.ts`):** Permanently locks **all 6 browser egress APIs** before app code runs — any clearnet attempt throws `DIRECT_TRANSPORT_BLOCKED` (`0` network packets):
-   - `globalThis.fetch`
+1. **9-Vector Non-Writable JS Guard (`src/protected/guard.ts`):** Permanently locks **all 9 browser egress & realm-escape APIs** before app code runs — any clearnet attempt throws `DIRECT_TRANSPORT_BLOCKED` (`0` network packets):
+   - `globalThis.fetch` (also harvests Nym gateway hostnames from `validator.nymtech.net`)
    - `XMLHttpRequest.prototype.open`
    - `navigator.sendBeacon`
    - `globalThis.EventSource` (SSE)
-   - `globalThis.WebSocket` (blocks insecure `ws:` and any `wss:` to BNB RPC / Echo hosts; audits Nym gateway `wss:` connections)
-   - `globalThis.RTCPeerConnection` / `webkitRTCPeerConnection` (eliminates WebRTC STUN/TURN real-IP leaks!)
-2. **Enforced HTTP CSP (`src/protected/csp.ts`, `vercel.json`, `public/_headers`):** `connect-src 'self' https://validator.nymtech.net wss:` blocks direct RPC/echo at the browser network stack **even when the JS guard is absent** (proven live on `/bypass-control.html`).
-3. **Fail-Closed Transport Latch (`src/protected/transport.ts`, `src/protected/nym-live.ts`):** Tunnel errors or wrong chain (`!= 0x61`) latch permanently to `failed` with **0 clearnet fallback attempts** (`reports/live-bypass-2026-12-27.json`).
-4. **No Browser-Extension RPC Leaks:** `window.ethereum` / MetaMask is intentionally excluded because extension wallets bypass mixnet routing and call their own clearnet RPCs.
-5. **Real-Time Browser, CDP & Node Auditing:** `/bsc97.html` embeds a live `PerformanceObserver('resource')` + WebSocket gateway auditor + RPC telemetry table; `npm run audit:sockets` verifies `0` Node TCP sockets via `node:diagnostics_channel`; `npm run audit:egress` verifies `0` direct HTTP/WS/TCP leaks on a live Nym session via CDP.
-6. **CDN-Safe Lazy Loading:** `@nymproject/mix-fetch` (~18 MB WASM) loads lazily on demand, keeping initial page load lightweight (`bsc97.js` ~9.3 kB gzip). Pinned circuit artifacts (`transact.wasm`, `transact_final.zkey`, `transact_vk.json`) verify decoded byte length + SHA-256 safely under Brotli/gzip CDN compression.
+   - `globalThis.WebSocket` (topology-verified hosts / Nym ports `9000`–`9001` / `*.nymtech.net` ONLY; blocks 20+ RPC/echo suffixes & arbitrary `wss:`)
+   - `globalThis.RTCPeerConnection` / `webkitRTCPeerConnection` (eliminates WebRTC STUN/TURN real-IP leaks)
+   - `globalThis.WebTransport` (blocks HTTP/3 QUIC bypass)
+   - `Worker` / `SharedWorker` / `ServiceWorker` (strict allowlist for `production-worker`, `sdk-worker`, and verified Nym `smolmix` blob; blocks arbitrary `blob:` worker escapes!)
+   - `Document.prototype.createElement('iframe')` / `createElementNS` / `HTMLIFrameElement.prototype.contentWindow` (blocks `about:blank` fresh-realm escape!)
+2. **Enforced HTTP CSP & Security Headers (`src/protected/csp.ts`, `vercel.json`, `public/_headers`):** `connect-src 'self' https://validator.nymtech.net wss:`, `X-DNS-Prefetch-Control: off`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Permissions-Policy`. Blocks direct RPC/echo at the browser network stack **even when the JS guard is omitted** (`/bypass-control.html`).
+3. **Fail-Closed Transport Latch (`src/protected/transport.ts`, `src/protected/nym-live.ts`):** Tunnel loss or wrong chain latches permanently to `failed` with **0 clearnet fallback attempts** (`reports/live-bypass-2026-12-28.json`), while upstream HTTP `403`/`429`/`5xx` triggers clean in-place Nym RPC failover (`RpcEndpointError`) without breaking the WASM tunnel.
+4. **Page + Dedicated Worker CDP & OS-Level Airlock Proof (`npm run audit:egress`, `npm run audit:airlock`):** Audits dedicated Nym blob Web Workers (`auditedWorkerTargets: 1`), verifies `0` external Node TCP sockets, and proves live Nym BSC97 scan + Echo succeed inside a **DNS-sinkholed Chromium (`--host-resolver-rules=~NOTFOUND`) + Linux `/proc/net/tcp` airlock (`osProcNetTcpBlockedMatches: 0`)** where direct clearnet fails `4/4`!
+5. **Lightweight Lazy Bundle (`dist/assets/` = 51 MB, `app.js` ~14.1 kB gzip):** Both the UI and `sdk-worker` (`8.86 kB`) lazily import `@nymproject/mix-fetch` (~18.4 MB WASM) on demand, eliminating 18.5 MB of duplicate build artifacts. Circuit binaries verify decoded byte length + SHA-256 cleanly under Brotli/gzip CDN compression.
 
 ---
 
-## Live Proof on BSC Testnet (Chain 97) — Broadcast 100% via Nym Mixnet
+## Live Proof on BSC Testnet (Chain 97) — 12 Txs Broadcast 100% via Nym Mixnet (`0` Direct Leaks)
 
-All 5 transactions below were signed offline (EIP-155, chain 97) and broadcast **exclusively through the Nym mixnet** inside a CSP-protected Chromium context (**`browserDirectRpcAttempts: 0`**, total gas `0.00025394 tBNB`):
+### 4 Sourcify Exact-Match Verified Contracts
 
-| Artifact / Step | Details | Block | BscScan Testnet / Sourcify |
+| Contract | Role | Sourcify Exact Match | BscScan Testnet / Sourcify |
 |---|---|---:|---|
-| **`TransactVerifier`** | Groth16 BN254 Solidity verifier (**Sourcify Match `63939985`**) | `150966497` | [`0x89613907…effa`](https://testnet.bscscan.com/address/0x8961390716dcac383e7a2fe5fa7565bd5967effa#code) · [Sourcify](https://repo.sourcify.dev/97/0x8961390716DCaC383e7A2FE5FA7565bd5967efFa) · [tx](https://testnet.bscscan.com/tx/0xe7283a60923e2ecafd28479b1f29843dfa0055cbd53de241b02385395b6e5e42) |
-| **`TacitEvmPool`** | Native tBNB shielded pool (**Sourcify Match `63939986`**) | `150966513` | [`0x1ec65568…baf3`](https://testnet.bscscan.com/address/0x1ec65568986f5379a4e9f41696fda1849e4cbaf3#code) · [Sourcify](https://repo.sourcify.dev/97/0x1ec65568986F5379a4e9F41696fdA1849E4CBaF3) · [tx](https://testnet.bscscan.com/tx/0xddb2caf78211a9d740e476040bd4151616f2ec0ca44fb1681b2b28678b3c0f0b) |
-| **1. Alice Deposit** | `0.001 tBNB` → shielded note commitment | `150966722` | [`0x4d3e8c4e…460f`](https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f) |
-| **2. Alice → Bob Private Send** | `0.0003 tBNB` to Bob + `0.0007 tBNB` private change (`msg.value = 0`) | `150966757` | [`0x14858f98…21fe`](https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe) |
-| **3. Bob Public Exit** | `0.0003 tBNB` → fresh unlinkable `0x1eb6…9fd4` | `150966811` | [`0x3fbaeb50…0139`](https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139) |
+| **`TransactVerifier`** | Groth16 BN254 Solidity verifier (`ecPairing` `0x08`) | **`#63939985`** | [`0x89613907…effa`](https://testnet.bscscan.com/address/0x8961390716dcac383e7a2fe5fa7565bd5967effa#code) · [Sourcify](https://repo.sourcify.dev/97/0x8961390716DCaC383e7A2FE5FA7565bd5967efFa) |
+| **`TacitEvmPool` (tBNB)** | Native `tBNB` shielded pool | **`#63939986`** | [`0x1ec65568…baf3`](https://testnet.bscscan.com/address/0x1ec65568986f5379a4e9f41696fda1849e4cbaf3#code) · [Sourcify](https://repo.sourcify.dev/97/0x1ec65568986F5379a4e9F41696fdA1849E4CBaF3) |
+| **`MockBep20` (`tUSD`)** | `Tacit Shielded USD` BEP-20 token | **`#64023815`** | [`0xeac9e055…4fb0`](https://testnet.bscscan.com/address/0xeac9e05551158646c820b7aacc46aceae2bc4fb0#code) · [Sourcify](https://repo.sourcify.dev/97/0xeAC9E05551158646c820B7AAcc46acEae2bC4fb0) |
+| **`TacitEvmPool` (`tUSD`)** | BEP-20 `tUSD` shielded pool (live gasless relayer exit!) | **`#64023824`** | [`0x4486e029…1f84`](https://testnet.bscscan.com/address/0x4486e029c2c4be9eda8c83e423e35339ce731f84#code) · [Sourcify](https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84) |
+
+### Highlighted Live Shielded Flows (All `browserDirectRpcAttempts: 0`)
+
+- **Native `tBNB` (`reports/bsc97-live-e2e-2026-12-27.json`, 5 txs):**
+  Deposit `0.001 tBNB` ([`0x4d3e…460f`](https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f)) → Private Send `0.0003 tBNB` + `0.0007` change ([`0x1485…21fe`](https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe)) → Public Exit `0.0003 tBNB` to fresh `0x1eb6…9fd4` ([`0x3fba…0139`](https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139)).
+- **BEP-20 `tUSD` + Gasless Relayer Exit (`reports/bsc97-bep20-relayer-e2e-2026-12-28.json`, 7 txs):**
+  Deposit `100 tUSD` ([`0xf2c0…efa5`](https://testnet.bscscan.com/tx/0xf2c071c20556b00837348cad2ea73f33222136cbcb4d22935e4d0d846b69efa5)) → Private Send `30 tUSD` + `70` change ([`0x18b2…a38f`](https://testnet.bscscan.com/tx/0x18b2eae67fea4d1cbaaafe82cd38deb89116bf21efe4a1fba9835dc570d0a38f)) → **Gasless Relayer Exit** ([`0x1948…ec8b`](https://testnet.bscscan.com/tx/0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b)): delivers **`29 tUSD` to fresh `0 tBNB` recipient `0xfff3…b43a`** + **`1 tUSD` ZK-bound fee** to relayer `0x5471…7c17`!
 
 ---
 
-## Live 3-Flow Latency & Bypass Summary ([`ROUTING-REPORT.md`](./ROUTING-REPORT.md))
+## Live 4-Flow Latency & Multicall3 Speedup ([`ROUTING-REPORT.md`](./ROUTING-REPORT.md))
 
 - **Echo IP separation:** `3/3` differing pairs (`api64.ipify.org`, raw IPs redacted) in both `live:bypass` and `bsc97:bench`.
-- **66-execution Direct vs Nym benchmark** on our live BSC97 pool (`60/60` warm PASS, `0` direct RPC/echo leaks):
+- **88-execution Direct vs Nym benchmark** (`80/80` warm PASS, `0` direct RPC/echo leaks) + live 2nd BSC97 RPC (`data-seed-prebsc-1-s1.bnbchain.org:8545`, `0x61`) & **opBNB Testnet (`0x15eb`)** verified over the same Nym tunnel:
 
-| BNB Application Flow | Direct Median / p95 | Nym Mixnet Median / p95 | Warm Overhead |
-|---|---:|---:|---:|
-| **`POOL_HISTORY`** (`chainId` + `block` + `head()` + `getLogs`) | `1,123 ms` / `2,550 ms` | **`2,758 ms` / `3,456 ms`** | `+1,634 ms` (`2.45×`) |
-| **`POOL_RECOVERY_READ_ONLY`** (`chainId` + `head()` + `getLogs`) | `1,049 ms` / `2,161 ms` | **`2,272 ms` / `2,484 ms`** | `+1,224 ms` (`2.17×`) |
-| **`POOL_RECEIPT_CONFIRMATION`** (`receipt` + `txByHash` + `block`) | `912 ms` / `1,531 ms` | **`2,490 ms` / `3,424 ms`** | `+1,578 ms` (`2.73×`) |
+| BNB Application Flow | Direct Median / p95=max | Nym Mixnet Median / p95=max | Key Insight |
+|---|---:|---:|---|
+| **`POOL_HISTORY`** (4 sequential RPCs) | `829.6 ms` / `947.6 ms` | **`5,869.3 ms`** / `9,285.0 ms` | Baseline multi-RPC sync (`10/10` warm PASS) |
+| **`POOL_RECOVERY_READ_ONLY`** (3 sequential RPCs) | `629.9 ms` / `651.6 ms` | **`3,378.0 ms`** / `5,311.2 ms` | Encrypted wallet rescan (`10/10` warm PASS) |
+| **`POOL_RECEIPT_CONFIRMATION`** (3 sequential RPCs) | `621.4 ms` / `731.1 ms` | **`5,856.9 ms`** / `6,954.1 ms` | Exit receipt + block check (`10/10` warm PASS) |
+| **`POOL_MULTICALL3_SNAPSHOT`** (**1× `aggregate3`**) | `210.8 ms` / `230.4 ms` | **`1,985.4 ms`** / `2,936.7 ms` | **`2.96×` faster over Nym (`-3.88s` saved/sync!)** |
 
 ---
 
@@ -78,19 +88,25 @@ All 5 transactions below were signed offline (EIP-155, chain 97) and broadcast *
 | BNB Chain Layer | How Tacit × Nym Uses It |
 |---|---|
 | **Solidity 0.8.36 (`via_ir`) + BN254 Precompile (`0x08`)** | Immutable, admin-free `TacitEvmPool` + `TransactVerifier` verifying Groth16 proofs on-chain via BSC EVM `ecPairing`. |
-| **Native tBNB + BEP-20 Support** | Single-relation shielded pool supporting both native `tBNB` (`address(0)`) and standard BEP-20 tokens with `FeeOnTransferAsset` protection (verified in Foundry `TacitEvmPool.t.sol`). |
-| **Foundry (`forge` + `anvil`)** | Unit, fuzz (128 runs), double-spend, `extDataHash` tampering, BEP-20, and real Groth16 verifier tests (`contracts/test/TacitEvmPool.t.sol`) + local Anvil `chain1337` E2E gate. |
-| **Sourcify & BscScan Testnet Verification** | Full exact-match Sourcify verification (`63939985` / `63939986`) and public BscScan Testnet contract/tx proof. |
-| **Dual BSC97 JSON-RPC + EIP-155 + EIP-1193** | Offline EIP-155 chain 97 (`0x61`) signing, adaptive chunked `eth_getLogs` (`scanLogsChunked`), and reusable EIP-1193 `createNymBnbProvider()` with dual BSC RPC failover (`publicnode.com` + `bnbchain.org`) strictly through Nym. |
+| **Native `tBNB` + Live BEP-20 `tUSD` + Gasless Relayer** | Both pools deployed & Sourcify Exact-Match verified on BSC97; ZK-bound `relayer` + `fee` enables exiting BEP-20 tokens to a brand-new `0 tBNB` address. |
+| **Canonical BNB Multicall3 (`0xcA11…CA11`)** | `src/bnb/multicall3.ts` batches 5 pool reads into 1 `aggregate3` RPC, cutting Nym mixnet state sync latency by **`2.96×`** (`5.87s → 1.99s`). |
+| **Multi-RPC BSC97 + opBNB Testnet (`0x15eb`)** | Reusable EIP-1193 `createNymBnbProvider()` supports dual BSC97 RPC failover (`publicnode.com` + `data-seed-prebsc-1-s1.bnbchain.org:8545`) AND `opbnb-testnet` (`0x15eb`) strictly over Nym. |
+| **Foundry (`forge`, `anvil`, `cast`) + Local Proxy + MCP** | Unit, fuzz (128 runs), BEP-20 & Groth16 tests (`contracts/test/TacitEvmPool.t.sol`), 14-step Anvil gate, fail-closed `http://127.0.0.1:8545` Nym proxy verified live with `cast`, and stdio MCP server for AI agents. |
 
-### Drop-in EIP-1193 Provider (5 Lines for Any BNB dApp, Wallet, or Agent)
+### Drop-in EIP-1193 Provider & Universal Nym Proxy
 
 ```ts
 import { createNymBnbProvider } from './src/sdk/nym-bnb-provider.ts';
 
-const provider = createNymBnbProvider(); // Fail-closed chain 0x61 + dual BSC97 RPC via Nym
-const blockNumber = await provider.request({ method: 'eth_blockNumber' });
-// Compatible with viem `custom(provider)` and ethers `new BrowserProvider(provider)`
+const bsc = createNymBnbProvider({ network: 'bsc-testnet' });   // Chain 0x61 + dual RPC failover via Nym
+const opbnb = createNymBnbProvider({ network: 'opbnb-testnet' }); // Chain 0x15eb via Nym
+// Compatible with viem `custom(bsc)` and ethers `new BrowserProvider(bsc)`
+```
+
+```bash
+# Route ANY wallet, Foundry cast, or AI agent through Nym mixnet (0 direct RPC):
+npm run proxy:nym
+cast block-number --rpc-url http://127.0.0.1:8545
 ```
 
 ---
@@ -99,47 +115,52 @@ const blockNumber = await provider.request({ method: 'eth_blockNumber' });
 
 ```mermaid
 flowchart LR
-  subgraph Browser["Browser (Strict HTTP CSP + 6-Vector JS Guard + PerformanceObserver)"]
-    UI["/bsc97.html Shielded Wallet & Telemetry\nEphemeral bp1 + Encrypted Envelope + Offline EIP-155"]
+  subgraph Browser["Flagship Browser App (Strict HTTP CSP + 9-Vector JS Guard + PerformanceObserver)"]
+    UI["/ Flagship Shielded Console (tBNB + BEP-20 tUSD)\n1-Click 60s Judge Audit + Encrypted bp1 + Offline EIP-155"]
     PW["Isolated Proof Worker\n(snarkjs Groth16 WASM, connect-src 'self', worker-src 'none')"]
-    SDK["EIP-1193 Nym Provider + Lazy @nymproject/mix-fetch v3.1.2\n(Cover Traffic + Poisson Timing ON)"]
+    SDK["EIP-1193 Nym Provider + Multicall3 + Lazy @nymproject/mix-fetch v3.1.2\n(Cover Traffic + Poisson Timing ON)"]
     UI --> PW
     UI --> SDK
   end
+  CLI["Foundry cast / External Wallets / AI Agents\n(proxy:nym + agent:mcp + agent:demo)"] --> SDK
   SDK -- "Encrypted Sphinx Packets (wss: gateway)" --> MIX["Nym 3-Hop Mixnet + Exit IPR"]
-  MIX -- "JSON-RPC (0 direct browser requests)" --> RPC["BSC Testnet 97 RPC\nPublicNode / BNB Dataseed"]
-  RPC --> POOL["Verified TacitEvmPool + TransactVerifier\n(0x1ec65568…baf3)"]
+  MIX -- "JSON-RPC (0 direct browser/OS leaks)" --> RPC["BSC Testnet 97 (PublicNode / BNBChain)\n+ opBNB Testnet (0x15eb)"]
+  RPC --> POOL["4× Sourcify Verified Contracts\nTacitEvmPool (tBNB & tUSD) + TransactVerifier + Multicall3"]
 ```
 
 ---
 
 ## Quick Start & Local Production Hosting
 
-Requires **Node.js >= 22.18.0** and **Foundry (`forge`, `anvil`)**.
+Requires **Node.js >= 22.18.0** and **Foundry (`forge`, `anvil`, `cast`)**.
 
 ```bash
 # 1. Install cleanly (no dependency lifecycle scripts)
 npm ci --ignore-scripts --no-audit --no-fund
 
-# 2. Static checks, Foundry Solidity tests, socket audit & full test suite
+# 2. Static checks, Foundry Solidity tests, socket audit, report consistency & full test suite
 npm run typecheck
 npm run contracts:test
 npm run audit:sockets
+npm run verify:reports
 npm test
 
 # 3. Build production (dist/) and serve locally with exact Vercel CSP + Brotli/gzip headers
 npm run build
 npm run prod:serve -- --compress
-# Open http://127.0.0.1:4180/bsc97.html (with DevTools -> Network open)
+# Open http://127.0.0.1:4180/ (click "▶ Run 60s Judge Audit" with DevTools -> Network open!)
 
-# 4. Run autonomous shielded payout agent (live BSC97 scan via Nym + local Groth16 proof)
+# 4. Run autonomous agent, MCP server, or universal Nym JSON-RPC proxy
 npm run agent:demo
+npm run agent:mcp
+npm run proxy:nym
 
-# 5. Run live Nym routing, bypass, CDP egress audit, and 66-run 3-flow benchmarks
+# 5. Reproduce live Nym routing, 9-vector bypass, page+worker CDP, OS airlock & 88-run benchmark
 npm run live:preflight -- --chain-id 97
 npm run live:bypass -- --chain-id 97
 npm run audit:egress
-npm run bsc97:bench -- --pairs 10
+npm run audit:airlock
+npm run bsc97:bench -- --pairs 10 --out reports/bsc97-4flow-benchmark-2026-12-28.json
 
 # 6. Build & run 14-step local Anvil chain1337 E2E wallet gate
 npm run build:local
@@ -152,7 +173,7 @@ See [`scripts/README.md`](./scripts/README.md) for the complete script inventory
 
 ## Hosting & Honest Boundaries
 
-- **Static hosting ready:** Exact HTTP CSP, worker CSP, binary MIME, and immutable `.zkey`/`.wasm` cache headers configured in [`vercel.json`](./vercel.json) (Vercel) and [`public/_headers`](./public/_headers) (Netlify), verified locally under Brotli/gzip via `npm run prod:serve -- --compress`.
-- **Honest privacy limits:** Nym hides browser IP and RPC metadata from the RPC provider, and Tacit breaks the direct on-chain link between deposit and exit, while on-chain amounts, block timestamps, a small testnet anonymity set, `validator.nymtech.net` bootstrap traffic, and encrypted `wss:` entry-gateway timing remain observable.
+- **Static hosting ready:** Exact HTTP CSP, security headers (`X-DNS-Prefetch-Control: off`, `X-Frame-Options: DENY`), worker CSP, binary MIME, and immutable `.zkey`/`.wasm` cache headers configured in [`vercel.json`](./vercel.json) (Vercel — 100 MB per-file limit, recommended for 27.24 MiB `.zkey`) and [`public/_headers`](./public/_headers) (Netlify), verified locally under Brotli/gzip via `npm run prod:serve -- --compress`.
+- **Honest privacy limits:** Nym hides browser IP and RPC metadata from RPC providers and Tacit + gasless relayers break on-chain links, while public amounts, block timestamps, a small testnet anonymity set, `validator.nymtech.net` bootstrap traffic, and encrypted `wss:` entry-gateway timing remain observable.
 - **Testnet prototype only:** Uses an upstream demo `transact_final.zkey` without an independently audited trusted-setup ceremony (`THIRD_PARTY_NOTICES.md`). **Never use with mainnet funds.**
 - **License:** `GPL-3.0-only` (`LICENSE`, `COPYING`) — see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,12 @@
+{
+  "schema": "tacit-evidence-manifest/1",
+  "updatedAt": "2026-12-28T09:35:00.000Z",
+  "preflight": "live-preflight-2026-12-28.json",
+  "bypass": "live-bypass-2026-12-28.json",
+  "egress": "os-egress-audit-2026-12-28.json",
+  "airlock": "airlock-egress-audit-2026-12-28.json",
+  "benchmark": "bsc97-4flow-benchmark-2026-12-28.json",
+  "nativeE2e": "bsc97-live-e2e-2026-12-27.json",
+  "bep20RelayerE2e": "bsc97-bep20-relayer-e2e-2026-12-28.json",
+  "agent": "agent-demo-2026-12-28.json"
+}

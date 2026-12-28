@@ -31,7 +31,7 @@ Open **`http://127.0.0.1:4180/`** (or `/bsc97.html` — identical flagship dark-
 
 1. **Mode 1 — `Wallet` (Effortless Shielded Wallet, 0 tBNB required to prove):**
    - Toggle between **`tBNB`** (`0x1ec65568…baf3`) and **`tUSD BEP-20`** (`0x4486e029…1f84`) in the slim privacy bar.
-   - Open a local `bp1…` stealth wallet, copy your private address or generate a shareable `tacit://pay` invoice URI, export/restore an encrypted PBKDF2 + AES-GCM backup envelope, switch **`Deposit` / `Private Send` / `Gasless Exit`** (with automatic `tacit://pay` URI paste parsing), and click **`Generate Groth16 Proof Locally`** (runs in isolated worker with 0 tBNB).
+   - Open a local `bp1…` stealth wallet, copy your private address or generate a shareable `tacit://pay` invoice URI, export/restore an encrypted PBKDF2 + AES-GCM backup envelope, switch **`Deposit` / `Private Send` / `Gasless Exit`** (with automatic `tacit://pay` URI paste parsing), and click **`Generate Groth16 Proof`** (runs in isolated worker with 0 tBNB).
 2. **Mode 2 — `Agent P2P` (Anonymous Agent-to-Agent Private Payments, 0 tBNB required):**
    - Click **`Run Full A2A Settlement`** (or step through `1. Issue Invoice` → `2. Pay Privately (Groth16)` → `3. Verify & Unlock`): Agent B issues a `0x`-free `tacit://pay` stealth invoice for `5 tUSD`, Agent A generates a real client-side Groth16 BN254 `bp1 → bp1` spend proof + `tacit-receipt/1` receipt, and Agent B verifies the receipt via both stateless `verifyPayment()` and view-key `openNote()` to flip its resource gate from `HTTP 402` → **`HTTP 200 · PAID · UNLOCKED`**!
 3. **Mode 3 — `Security Audit` & Zero-tBNB 1-Click 60-Second Judge Audit:**
@@ -42,7 +42,7 @@ Open **`http://127.0.0.1:4180/`** (or `/bsc97.html` — identical flagship dark-
      4. Verifies live redacted **Nym Exit IP Echo** (`api64.ipify.org`, raw IP redacted to SHA-256 prefix).
      5. Enrolls an ephemeral `bp1` identity and generates + verifies a real **Groth16 BN254 ZK proof** in an isolated Web Worker (`worker-src 'none'`, `connect-src 'self'`).
    - Toggle between **`tBNB`** (`0x1ec65568…baf3`) and **`tUSD BEP-20`** (`0x4486e029…1f84`, live gasless relayer exit to `0 tBNB` address `0xfff3…b43a`) in the top privacy bar.
-   - Click **`Run 1× Live`** under the **Bench (4-Flow)** tab to measure `POOL_HISTORY`, `POOL_RECOVERY_READ_ONLY`, `POOL_RECEIPT_CONFIRMATION`, and `POOL_MULTICALL3_SNAPSHOT` live in your browser.
+   - Click **`Run 1× Live`** under the **Benchmarks** tab to measure `POOL_HISTORY`, `POOL_RECOVERY_READ_ONLY`, `POOL_RECEIPT_CONFIRMATION`, and `POOL_MULTICALL3_SNAPSHOT` live in your browser.
    - Verify **DevTools → Network** and the live KPI strip show **`0` direct requests** to `publicnode.com`, `bnbchain.org`, or `api64.ipify.org`.
 4. **Full Live BSC Testnet (97) Shielded Lifecycle (Optional, Disposable Testnet Key Only):**
    - Export your encrypted `bp1` identity envelope (PBKDF2 600k + AES-256-GCM) so shielded notes survive page reloads.

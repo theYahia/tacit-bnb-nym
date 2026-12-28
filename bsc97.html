@@ -24,7 +24,7 @@
 
       <div class="mode-nav" role="tablist" aria-label="Workspace mode">
         <button type="button" class="mode-btn" role="tab" id="mode-btn-wallet" aria-selected="true" aria-controls="mode-wallet">Wallet</button>
-        <button type="button" class="mode-btn" role="tab" id="mode-btn-agent" aria-selected="false" aria-controls="mode-agent">Agent P2P <span class="mode-pill-new">A2A</span></button>
+        <button type="button" class="mode-btn" role="tab" id="mode-btn-agent" aria-selected="false" aria-controls="mode-agent">Agent P2P</button>
         <button type="button" class="mode-btn" role="tab" id="mode-btn-audit" aria-selected="false" aria-controls="mode-audit">Security Audit</button>
       </div>
 
@@ -43,8 +43,8 @@
     <main class="shell">
       <section class="privacy-ribbon" aria-label="Live Nym mixnet privacy status and pool selector">
         <div class="ribbon-left">
-          <span class="ribbon-route-tag" id="ribbon-route-tag" data-state="idle">Nym 3-Hop · Armed</span>
-          <p id="live-status" class="status-line" role="status" aria-live="polite">9-vector guard &amp; strict HTTP CSP active (0 direct RPC). Use Wallet, try Agent P2P, or click 60s Judge Audit.</p>
+          <span class="ribbon-route-tag" id="ribbon-route-tag" data-state="idle">Nym · Armed</span>
+          <p id="live-status" class="status-line" role="status" aria-live="polite">Clearnet RPC blocked by 9-vector guard &amp; HTTP CSP · 0 direct leaks.</p>
         </div>
         <div class="ribbon-controls">
           <div class="asset-toggle" role="group" aria-label="Shielded pool asset">
@@ -64,32 +64,32 @@
             <div class="panel-bar">
               <div>
                 <h2 id="wallet-heading">Shielded Balance</h2>
-                <p class="panel-sub">Private notes encrypted in memory · zero public 0x linkage</p>
+                <p class="panel-sub">Private balance in memory · no public 0x address</p>
               </div>
               <button type="button" id="btn-rescan-bal" class="btn-ghost btn-sm" disabled>Rescan</button>
             </div>
 
             <div class="balance-hero">
-              <div class="balance-label" id="wallet-pool-label">BSC97 Native tBNB Pool</div>
+              <div class="balance-label" id="wallet-pool-label">Native tBNB Pool</div>
               <div class="balance-value" id="m-priv-bal">0.000000 tBNB</div>
               <div class="balance-meta">
-                <span class="soft-badge" id="m-priv-notes">0 unspent notes</span>
-                <span class="soft-badge soft-badge-ok" id="wallet-sync-badge">Checkpoint verified</span>
+                <span class="soft-badge" id="m-priv-notes">0 notes</span>
+                <span class="soft-badge soft-badge-ok" id="wallet-sync-badge">Checkpoint ready</span>
               </div>
             </div>
 
             <div class="identity-block">
               <div class="field-caption">
-                <span>Private Stealth Address (bp1)</span>
-                <button type="button" id="btn-req-uri-toggle" class="btn-ghost btn-sm" disabled>Request Payment</button>
+                <span>Stealth Address (bp1)</span>
+                <button type="button" id="btn-req-uri-toggle" class="btn-ghost btn-sm" disabled>Request</button>
               </div>
               <div class="address-row">
-                <code class="bp1-value" id="m-bp1" data-enrolled="false">Not enrolled — open a local stealth wallet</code>
+                <code class="bp1-value" id="m-bp1" data-enrolled="false">No wallet open yet</code>
                 <button type="button" id="btn-copy-bp1" class="btn-secondary btn-sm" disabled>Copy</button>
               </div>
               <div class="btn-row-2">
                 <button type="button" id="btn-enroll" class="btn-secondary">Open Stealth Wallet</button>
-                <button type="button" id="btn-goto-agent-from-wallet" class="btn-ghost">Try Agent P2P</button>
+                <button type="button" id="btn-goto-agent-from-wallet" class="btn-ghost">Agent P2P →</button>
               </div>
             </div>
 
@@ -97,7 +97,7 @@
               <div class="divider"></div>
               <div class="agent-field-row">
                 <div>
-                  <label class="field-caption" for="req-uri-amount">Request Amount</label>
+                  <label class="field-caption" for="req-uri-amount">Amount</label>
                   <input id="req-uri-amount" class="field field-mono" type="text" inputmode="decimal" value="5" placeholder="5">
                 </div>
                 <div>
@@ -112,12 +112,12 @@
             </div>
 
             <details class="drawer" id="envelope-drawer">
-              <summary>Encrypted Backup &amp; Restore (PBKDF2 + AES-GCM)</summary>
+              <summary>Backup &amp; Restore Key</summary>
               <div class="drawer-body">
-                <input id="env-passphrase" class="field" type="password" autocomplete="off" placeholder="Passphrase (at least 8 characters)" aria-label="Envelope passphrase">
+                <input id="env-passphrase" class="field" type="password" autocomplete="off" placeholder="Passphrase (8+ chars · PBKDF2 + AES-GCM)" aria-label="Envelope passphrase">
                 <div class="btn-row-2">
-                  <button type="button" id="btn-env-export" class="btn-secondary" disabled>Export Encrypted</button>
-                  <button type="button" id="btn-env-import" class="btn-ghost">Restore Identity</button>
+                  <button type="button" id="btn-env-export" class="btn-secondary" disabled>Export Backup</button>
+                  <button type="button" id="btn-env-import" class="btn-ghost">Restore Key</button>
                 </div>
                 <textarea id="env-json" class="field field-area" rows="2" autocomplete="off" spellcheck="false" placeholder='{"v":1,"kdf":"pbkdf2",...}' aria-label="Encrypted identity JSON"></textarea>
                 <p id="env-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
@@ -137,7 +137,7 @@
             <div class="panel-bar">
               <div>
                 <h2 id="action-heading">Private Transaction</h2>
-                <p class="panel-sub">Real Groth16 BN254 proving in your browser · 0 tBNB required to prove</p>
+                <p class="panel-sub">Client-side Groth16 proof · no gas needed to test</p>
               </div>
               <span class="soft-badge soft-badge-bnb" id="action-asset-badge">tBNB</span>
             </div>
@@ -154,12 +154,12 @@
             </select>
 
             <p class="action-helper" id="action-helper-text">
-              <strong>Shield into pool:</strong> seals a private 0.001 tBNB note owned strictly by your <code>bp1…</code> key. Proving runs locally against pinned SHA-256 circuit artifacts.
+              <strong>Deposit:</strong> shields 0.001 tBNB into a private note owned by your <code>bp1</code> key.
             </p>
 
             <div id="action-extra-fields" class="extra-fields" hidden>
               <div id="action-uri-row" hidden>
-                <label class="field-caption" for="action-uri-input">Paste Stealth Invoice URI (optional)</label>
+                <label class="field-caption" for="action-uri-input">Invoice URI (optional)</label>
                 <div class="uri-paste-row">
                   <input id="action-uri-input" class="field field-mono" type="text" autocomplete="off" spellcheck="false" placeholder="tacit://pay?chain=97&amp;asset=tusd&amp;to=bp1…&amp;amount=5">
                   <button type="button" id="btn-parse-uri" class="btn-secondary">Fill</button>
@@ -180,19 +180,19 @@
               </div>
             </div>
 
-            <button type="button" id="btn-prove" class="btn-primary btn-lg btn-full" disabled>Generate Groth16 Proof Locally</button>
+            <button type="button" id="btn-prove" class="btn-primary btn-lg btn-full" disabled>Generate Groth16 Proof</button>
             <div class="progress-track" id="prove-progress-wrap" hidden><div class="progress-fill" id="prove-progress-bar"></div></div>
-            <p id="prove-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite">Step 1: Click Open Stealth Wallet on the left (0 tBNB required) to enable local Groth16 proving.</p>
+            <p id="prove-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite">Open a stealth wallet on the left to generate a proof.</p>
 
             <dl class="proof-summary">
-              <div><dt>Local Groth16 Check</dt><dd id="m-proof">Not run</dd></div>
-              <div><dt>Encoded Calldata</dt><dd id="m-prove-ms">-</dd></div>
+              <div><dt>ZK Proof</dt><dd id="m-proof">Not run</dd></div>
+              <div><dt>Calldata</dt><dd id="m-prove-ms">-</dd></div>
             </dl>
 
             <details class="drawer" id="broadcast-drawer">
-              <summary>Optional: Sign Offline &amp; Broadcast via Nym</summary>
+              <summary>Broadcast On-Chain via Nym</summary>
               <div class="drawer-body">
-                <p class="faucet-hint">Signs legacy EIP-155 (chain 97) offline in memory and broadcasts exclusively via Nym mixnet. Need testnet gas? <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener noreferrer">BSC Testnet Faucet</a></p>
+                <p class="faucet-hint">Signs offline in memory and broadcasts only via Nym. <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener noreferrer">Testnet Faucet ↗</a></p>
                 <input id="bsc97-privkey" class="field field-mono" type="password" autocomplete="off" spellcheck="false" placeholder="0x… disposable testnet private key" maxlength="66" aria-label="Disposable BSC97 test private key">
                 <button type="button" id="btn-broadcast" class="btn-secondary btn-full" disabled>Sign &amp; Broadcast via Nym</button>
                 <p id="broadcast-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
@@ -207,19 +207,19 @@
       <section id="mode-agent" role="tabpanel" aria-labelledby="mode-btn-agent" hidden>
         <div class="section-head">
           <div>
-            <h1>Anonymous Agent-to-Agent Private P2P Payments</h1>
-            <p>AI agents invoice and pay each other privately (<code class="mono">bp1 → bp1</code>) over the Nym 3-hop mixnet with real Groth16 BN254 proofs and stateless cryptographic <code class="mono">verifyPayment</code> receipts — zero public <code class="mono">0x</code> identity links, zero IP leaks.</p>
+            <h1>Agent-to-Agent Private Payments</h1>
+            <p>Agents invoice and pay privately (<code class="mono">bp1 → bp1</code>) with Groth16 proofs and verifiable receipts — no <code class="mono">0x</code> wallets or IP leaks.</p>
           </div>
           <div class="btn-group">
             <select id="agent-asset-select" class="field field-select" aria-label="Agent P2P payment asset">
-              <option value="tUSD">tUSD BEP-20 Pool</option>
-              <option value="tBNB">tBNB Native Pool</option>
+              <option value="tUSD">tUSD (BEP-20)</option>
+              <option value="tBNB">tBNB (Native)</option>
             </select>
             <button type="button" id="btn-agent-run-all" class="btn-primary">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
               <span>Run Full A2A Settlement</span>
             </button>
-            <button type="button" id="btn-agent-reset" class="btn-ghost">Reset Agents</button>
+            <button type="button" id="btn-agent-reset" class="btn-ghost">Reset</button>
           </div>
         </div>
 
@@ -230,43 +230,43 @@
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
                 <h2 id="agent-buyer-title">Agent A · Buyer</h2>
               </div>
-              <span class="soft-badge soft-badge-ok" id="agent-policy-badge">Policy: Cap ≤ 10 tUSD</span>
+              <span class="soft-badge soft-badge-ok" id="agent-policy-badge">Cap ≤ 10 tUSD</span>
             </div>
 
             <div>
-              <div class="balance-label">Shielded Treasury Note</div>
+              <div class="balance-label">Shielded Balance</div>
               <div class="agent-bal" id="agent-buyer-bal">25.000000 tUSD</div>
             </div>
 
             <div>
-              <div class="field-caption"><span>Buyer Stealth ID (bp1)</span></div>
+              <div class="field-caption"><span>Stealth Address (bp1)</span></div>
               <div class="address-row"><code class="bp1-value" id="agent-buyer-bp1">Initializing…</code></div>
             </div>
 
-            <button type="button" id="btn-agent-pay" class="btn-primary btn-full" disabled>2. Pay Invoice Privately (Groth16)</button>
+            <button type="button" id="btn-agent-pay" class="btn-primary btn-full" disabled>2. Pay Privately</button>
             <div class="progress-track" id="agent-pay-progress-wrap" hidden><div class="progress-fill" id="agent-pay-progress-bar"></div></div>
-            <p class="faucet-hint">Seals a 65-byte ECDH note to Agent B + encrypted private change back to Agent A, proves Groth16 BN254 locally, and emits a verifiable <code class="mono">tacit-receipt/1</code>.</p>
+            <p class="faucet-hint">Proves a Groth16 transfer locally with encrypted change and issues a <code class="mono">tacit-receipt/1</code>.</p>
           </article>
 
           <article class="panel a2a-bridge" aria-label="Zero-knowledge privacy channel and receipt">
             <div>
               <div class="panel-bar">
-                <h2>Nym + Groth16 Channel</h2>
-                <span class="soft-badge soft-badge-ok">0x-Free</span>
+                <h2>Privacy Channel</h2>
+                <span class="soft-badge soft-badge-ok">No 0x</span>
               </div>
               <ul class="bridge-list">
-                <li><strong>On-chain observer sees</strong><span>2 opaque nullifiers, 2 Poseidon leaves, 65B ciphertext. Zero sender, recipient, or amount.</span></li>
-                <li><strong>Network / RPC observer sees</strong><span>Nym 3-hop Sphinx packets only. Zero IP correlation, zero clearnet fallback.</span></li>
-                <li><strong>Cryptographic Receipt</strong><span>Proves exact payment to Agent B via <code class="mono">verifyPayment()</code> without exposing Agent A or change.</span></li>
+                <li><strong>On-chain</strong><span>Nullifiers, leaves, and 65B ciphertext only. Sender, receiver, and amount stay hidden.</span></li>
+                <li><strong>Network</strong><span>Routed via Nym 3-hop mixnet. Zero direct RPC or IP correlation.</span></li>
+                <li><strong>Receipt</strong><span>Unlocks Seller's API via <code class="mono">verifyPayment()</code> without revealing Agent A.</span></li>
               </ul>
             </div>
 
             <div class="receipt-box">
               <div class="field-caption">
-                <span>tacit-receipt/1 Proof</span>
+                <span>Payment Receipt</span>
                 <button type="button" id="btn-agent-copy-receipt" class="btn-ghost btn-sm" disabled>Copy</button>
               </div>
-              <pre class="receipt-code" id="agent-receipt-json">Awaiting Agent A private settlement…</pre>
+              <pre class="receipt-code" id="agent-receipt-json">Waiting for Agent A payment…</pre>
             </div>
           </article>
 
@@ -274,28 +274,28 @@
             <div class="agent-card-head">
               <div class="agent-title">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-                <h2 id="agent-seller-title">Agent B · Seller (API)</h2>
+                <h2 id="agent-seller-title">Agent B · Seller</h2>
               </div>
-              <span class="soft-badge soft-badge-bnb">No 0x Wallet</span>
+              <span class="soft-badge soft-badge-bnb">No 0x</span>
             </div>
 
             <div>
-              <div class="balance-label">Decrypted Inbox Balance</div>
+              <div class="balance-label">Received Balance</div>
               <div class="agent-bal" id="agent-seller-bal">0.000000 tUSD</div>
             </div>
 
             <div>
-              <div class="field-caption"><span>Seller Stealth ID (bp1)</span></div>
+              <div class="field-caption"><span>Stealth Address (bp1)</span></div>
               <div class="address-row"><code class="bp1-value" id="agent-seller-bp1">Initializing…</code></div>
             </div>
 
             <div class="agent-field-row">
               <div>
-                <label class="field-caption" for="agent-inv-amount">Invoice Amount</label>
+                <label class="field-caption" for="agent-inv-amount">Amount</label>
                 <input id="agent-inv-amount" class="field field-mono" type="text" inputmode="decimal" value="5">
               </div>
               <div>
-                <label class="field-caption" for="agent-inv-memo">Service Memo</label>
+                <label class="field-caption" for="agent-inv-memo">Memo</label>
                 <input id="agent-inv-memo" class="field" type="text" value="llm-inference-job-42" maxlength="80">
               </div>
             </div>
@@ -306,14 +306,14 @@
             </div>
 
             <div class="uri-paste-row">
-              <input id="agent-uri-out" class="field field-mono" type="text" readonly placeholder="tacit://pay URI appears after Step 1" aria-label="Agent B stealth invoice URI">
+              <input id="agent-uri-out" class="field field-mono" type="text" readonly placeholder="Invoice URI (tacit://pay…)" aria-label="Agent B stealth invoice URI">
               <button type="button" id="btn-agent-copy-uri" class="btn-ghost" disabled>Copy</button>
             </div>
-            <button type="button" id="btn-agent-send-to-wallet" class="btn-ghost btn-sm btn-full" disabled>Send Invoice to Wallet (Private Send) →</button>
+            <button type="button" id="btn-agent-send-to-wallet" class="btn-ghost btn-sm btn-full" disabled>Pay in Wallet →</button>
 
             <div class="gate-banner" id="agent-gate-banner" data-unlocked="false">
-              <strong id="agent-gate-title">HTTP 402 · Payment Required</strong>
-              <span id="agent-gate-detail">Issue a stealth invoice, settle via Groth16, and verify the receipt to unlock Agent B's paid resource.</span>
+              <strong id="agent-gate-title">HTTP 402 · Locked</strong>
+              <span id="agent-gate-detail">Issue an invoice, pay via Groth16, and verify the receipt to unlock.</span>
             </div>
           </article>
         </div>
@@ -322,28 +322,28 @@
 
         <section class="onchain-proof-bar" aria-label="Live on-chain BSC Testnet 97 Agent P2P proof">
           <div class="onchain-proof-copy">
-            <strong>Verified Live On-Chain on BSC Testnet 97 (100% Nym Mixnet · 0 Direct RPC)</strong>
-            <span id="agent-onchain-summary">Agent A → Agent B paid 5.000000 tUSD anonymously (+ 20.000000 tUSD private change) in TacitEvmPool (tUSD), verified via stateless verifyPayment() &amp; Seller view-key openNote() with auditedWorkerTargets = 1.</span>
+            <strong>Live on BSC Testnet (100% Nym · 0 Direct RPC)</strong>
+            <span id="agent-onchain-summary">5 tUSD paid A → B (+ 20 tUSD change) in TacitEvmPool, verified via verifyPayment() &amp; view key.</span>
           </div>
           <div class="btn-group">
-            <a id="link-agent-p2p-tx" class="btn-secondary btn-sm" href="https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e" target="_blank" rel="noopener noreferrer">View P2P Tx on BscScan</a>
-            <a class="btn-ghost btn-sm" href="https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84" target="_blank" rel="noopener noreferrer">Sourcify Pool</a>
+            <a id="link-agent-p2p-tx" class="btn-secondary btn-sm" href="https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e" target="_blank" rel="noopener noreferrer">BscScan Tx ↗</a>
+            <a class="btn-ghost btn-sm" href="https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84" target="_blank" rel="noopener noreferrer">Sourcify ↗</a>
           </div>
         </section>
 
         <section class="panel" aria-label="Developer SDK, MCP Server, and CLI integration">
           <div class="panel-bar">
-            <h2>Integrate Private Agent Payments in 5 Lines</h2>
+            <h2>Developer Integration</h2>
             <div class="tabs" role="tablist">
-              <button type="button" class="tab" role="tab" id="agent-dev-tab-sdk" aria-selected="true" aria-controls="agent-dev-sdk">TypeScript SDK</button>
-              <button type="button" class="tab" role="tab" id="agent-dev-tab-mcp" aria-selected="false" aria-controls="agent-dev-mcp">MCP Server (9 Tools)</button>
-              <button type="button" class="tab" role="tab" id="agent-dev-tab-cli" aria-selected="false" aria-controls="agent-dev-cli">CLI &amp; Nym Proxy</button>
+              <button type="button" class="tab" role="tab" id="agent-dev-tab-sdk" aria-selected="true" aria-controls="agent-dev-sdk">SDK</button>
+              <button type="button" class="tab" role="tab" id="agent-dev-tab-mcp" aria-selected="false" aria-controls="agent-dev-mcp">MCP (9 Tools)</button>
+              <button type="button" class="tab" role="tab" id="agent-dev-tab-cli" aria-selected="false" aria-controls="agent-dev-cli">CLI &amp; Proxy</button>
             </div>
           </div>
 
           <div id="agent-dev-sdk" role="tabpanel" aria-labelledby="agent-dev-tab-sdk">
             <div class="code-header">
-              <span class="subbar-meta"><code>src/sdk/tacit-agent-pay.ts</code> + <code>src/sdk/nym-bnb-provider.ts</code></span>
+              <span class="subbar-meta"><code>src/sdk/tacit-agent-pay.ts</code></span>
               <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-sdk">Copy</button>
             </div>
             <pre class="code-snippet" id="code-agent-sdk">import { createAgentWallet, parseTacitPayUri, verifyPrivateReceipt } from './src/sdk/tacit-agent-pay';
@@ -358,7 +358,7 @@ const { unlocked, verifiedAmountWei } = verifyPrivateReceipt(receipt, liveCanoni
 
           <div id="agent-dev-mcp" role="tabpanel" aria-labelledby="agent-dev-tab-mcp" hidden>
             <div class="code-header">
-              <span class="subbar-meta"><code>scripts/tacit-mcp-server.ts</code> — stdio JSON-RPC 2024-11-05 (Claude / Codex / OpenClaw)</span>
+              <span class="subbar-meta"><code>scripts/tacit-mcp-server.ts</code> · stdio JSON-RPC</span>
               <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-mcp">Copy</button>
             </div>
             <pre class="code-snippet" id="code-agent-mcp">npm run agent:mcp
@@ -371,7 +371,7 @@ const { unlocked, verifiedAmountWei } = verifyPrivateReceipt(receipt, liveCanoni
 
           <div id="agent-dev-cli" role="tabpanel" aria-labelledby="agent-dev-tab-cli" hidden>
             <div class="code-header">
-              <span class="subbar-meta">Autonomous CLI settlement, fail-closed Nym RPC proxy, and OS airlock audit</span>
+              <span class="subbar-meta">CLI settlement, Nym RPC proxy &amp; airlock audit</span>
               <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-cli">Copy</button>
             </div>
             <pre class="code-snippet" id="code-agent-cli">npm run agent:p2p      # Live 2-Agent A2A private P2P via Nym + Groth16 + CDP worker audit
@@ -387,8 +387,8 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
         <section class="panel audit-hero" aria-label="60-second judge audit and live Nym topology">
           <div class="audit-top">
             <div>
-              <h2>Live Nym Mixnet &amp; Zero-Leak Proof Center</h2>
-              <p class="panel-sub">Real-time 3-hop Sphinx routing, Multicall3 batching, and 9-vector egress defense on BSC Testnet 97</p>
+              <h2>Nym Mixnet &amp; Zero-Leak Audit</h2>
+              <p class="panel-sub">Live 3-hop routing, Multicall3 state verify, and 9-vector egress guard</p>
             </div>
             <div class="btn-group">
               <select id="rpc-select" class="field field-select" aria-label="BSC97 RPC endpoint via Nym">
@@ -401,11 +401,11 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
           </div>
 
           <div class="audit-strip" id="judge-audit-strip" aria-label="60-second judge audit checklist">
-            <span class="audit-step" id="step-nym">[1] Nym 3-Hop</span>
-            <span class="audit-step" id="step-mc3">[2] Multicall3 Pool</span>
-            <span class="audit-step" id="step-guard">[3] 9-Vec Guard</span>
-            <span class="audit-step" id="step-echo">[4] Nym Echo</span>
-            <span class="audit-step" id="step-zk">[5] Groth16 Proof</span>
+            <span class="audit-step" id="step-nym">1. Nym 3-Hop</span>
+            <span class="audit-step" id="step-mc3">2. Multicall3</span>
+            <span class="audit-step" id="step-guard">3. 9-Vec Guard</span>
+            <span class="audit-step" id="step-echo">4. Nym Echo</span>
+            <span class="audit-step" id="step-zk">5. Groth16</span>
           </div>
 
           <div class="route-strip" id="route-viz" data-active="idle" data-blocked="idle">
@@ -420,7 +420,7 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
                 <div class="kpi kpi-zero"><span>Direct Echo</span><strong id="aud-echo">0</strong></div>
                 <div class="kpi kpi-zero"><span>Ext</span><strong id="aud-other">0</strong></div>
               </div>
-              <span class="subbar-meta" id="audit-badge">0 direct RPC / echo / unknown leaks</span>
+              <span class="subbar-meta" id="audit-badge">0 direct leaks</span>
             </div>
             <span id="viz-wire-label" class="sr-only">Sphinx WSS</span>
             <span id="viz-rpc-host" class="sr-only">bsc-testnet-rpc.publicnode.com</span>
@@ -431,16 +431,16 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
         <div class="audit-columns">
           <section class="panel" aria-labelledby="state-heading">
             <div class="panel-bar">
-              <h2 id="state-heading">Pool State &amp; Nym Telemetry</h2>
-              <span id="scan-feedback" class="inline-feedback" role="status" aria-live="polite">Verified checkpoint loaded</span>
+              <h2 id="state-heading">Pool State</h2>
+              <span id="scan-feedback" class="inline-feedback" role="status" aria-live="polite">Checkpoint loaded</span>
             </div>
             <dl class="kv-grid">
-              <div><dt>Chain</dt><dd id="m-chain">0x61 (BSC97 · checkpoint)</dd></div>
+              <div><dt>Chain</dt><dd id="m-chain">0x61 · checkpoint</dd></div>
               <div><dt>Merkle Root</dt><dd id="m-root">0x1f7fbac03728…956a6024</dd></div>
               <div><dt>Tree</dt><dd id="m-leaves">4 leaves · 3 txs · 2 spent</dd></div>
               <div><dt>Pool Balance</dt><dd id="m-pool-bal">0.000700 tBNB</dd></div>
               <div><dt>Exit Proof</dt><dd id="m-exit-bal">0.000300 tBNB</dd></div>
-              <div><dt>Latency</dt><dd id="m-latency">Click Connect / Audit</dd></div>
+              <div><dt>Latency</dt><dd id="m-latency">Not scanned</dd></div>
             </dl>
             <div class="table-box">
               <table>
@@ -448,7 +448,7 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
                   <tr><th>#</th><th>Method</th><th>Target</th><th>Route</th><th>ms</th><th>Status</th></tr>
                 </thead>
                 <tbody id="rpc-telemetry-body">
-                  <tr><td colspan="6" class="empty-cell">Awaiting Nym RPC (0 direct RPC permitted)</td></tr>
+                  <tr><td colspan="6" class="empty-cell">No Nym RPC calls yet</td></tr>
                 </tbody>
               </table>
             </div>
@@ -458,9 +458,9 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
             <div class="panel-bar">
               <div class="tabs" role="tablist">
                 <button type="button" class="tab" role="tab" id="tab-btn-guard" aria-selected="true" aria-controls="tab-guard">Guard (9)</button>
-                <button type="button" class="tab" role="tab" id="tab-btn-bench" aria-selected="false" aria-controls="tab-bench">Bench (4-Flow)</button>
-                <button type="button" class="tab" role="tab" id="tab-btn-txs" aria-selected="false" aria-controls="tab-txs">On-Chain Txs (14)</button>
-                <button type="button" class="tab" role="tab" id="tab-btn-sdk" aria-selected="false" aria-controls="tab-sdk">SDK &amp; Proxy</button>
+                <button type="button" class="tab" role="tab" id="tab-btn-bench" aria-selected="false" aria-controls="tab-bench">Benchmarks</button>
+                <button type="button" class="tab" role="tab" id="tab-btn-txs" aria-selected="false" aria-controls="tab-txs">On-Chain (14)</button>
+                <button type="button" class="tab" role="tab" id="tab-btn-sdk" aria-selected="false" aria-controls="tab-sdk">SDK &amp; CLI</button>
               </div>
             </div>
 
@@ -485,7 +485,7 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
               </div>
               <div class="meta-strip">
                 <span><strong>HTTP CSP</strong> <code>'self' validator.nymtech.net wss:</code></span>
-                <span><strong>Echo</strong> <code id="m-nym-echo">Connect Nym first</code></span>
+                <span><strong>Echo</strong> <code id="m-nym-echo">Not run</code></span>
               </div>
             </div>
 
@@ -511,7 +511,7 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
 
             <div id="tab-txs" role="tabpanel" aria-labelledby="tab-btn-txs" hidden>
               <div class="subbar">
-                <span class="subbar-meta">14 live BSC97 txs (tBNB + BEP-20 tUSD + Gasless Relayer Exit + Agent A→B P2P) · 100% Nym · 0 leaks</span>
+                <span class="subbar-meta">14 BSC97 txs (tBNB · tUSD · Gasless Exit · A2A) · 100% Nym · 0 leaks</span>
               </div>
               <div class="table-box">
                 <table>
@@ -541,13 +541,13 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification<
             <div id="tab-sdk" role="tabpanel" aria-labelledby="tab-btn-sdk" hidden>
               <div class="sdk-stack">
                 <div>
-                  <div class="subbar"><span class="subbar-meta">EIP-1193 Provider (BSC97 &amp; opBNB Testnet 5611) · <code>src/sdk/nym-bnb-provider.ts</code></span></div>
+                  <div class="subbar"><span class="subbar-meta">EIP-1193 Provider (BSC97 &amp; opBNB) · <code>src/sdk/nym-bnb-provider.ts</code></span></div>
                   <pre class="code-snippet">import { createNymBnbProvider } from './src/sdk/nym-bnb-provider';
 const bsc = createNymBnbProvider(); // chain 0x61 · dual RPC via Nym
 const opbnb = createNymBnbProvider({ network: 'opbnb-testnet' }); // chain 0x15eb</pre>
                 </div>
                 <div>
-                  <div class="subbar"><span class="subbar-meta">Local Proxy, Agent P2P CLI, 9-Tool MCP Server &amp; OS Airlock</span></div>
+                  <div class="subbar"><span class="subbar-meta">Proxy, Agent P2P, MCP Server &amp; Airlock</span></div>
                   <pre class="code-snippet">npm run proxy:nym      # http://127.0.0.1:8545 fail-closed Nym JSON-RPC proxy
 npm run agent:p2p      # live 2-agent anonymous P2P settlement via Nym + Groth16
 npm run agent:mcp      # stdio MCP server (9 tools) for AI agents
@@ -561,8 +561,8 @@ npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak proof</pre>
     </main>
 
     <footer class="foot">
-      <span>BSC Testnet 97 Prototype · Demo Groth16 zkey · Zero external fonts/CDNs</span>
-      <span>Clearnet exceptions: <code>'self'</code> · <code>validator.nymtech.net</code> · <code>wss:</code></span>
+      <span>BSC Testnet 97 · Demo zkey (testnet only) · No external fonts or CDNs</span>
+      <span>Allowlisted clearnet: <code>'self'</code> · <code>validator.nymtech.net</code> · <code>wss:</code></span>
     </footer>
   </div>
   <script type="module" src="/src/bsc97/app.ts"></script>

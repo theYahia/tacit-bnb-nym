@@ -18,34 +18,34 @@
       <section class="hero-band">
         <div class="hero-copy">
           <h1>Direct vs Nym Preflight</h1>
-          <p class="intro">Explicit clearnet diagnostic baseline for side-by-side latency and exit-IP comparison against the fail-closed zero-leak wallet at <code>/</code>.</p>
+          <p class="intro">Unprotected clearnet baseline for comparing latency and exit IP against the zero-leak wallet at <code>/</code>.</p>
           <div class="hero-cta-row">
             <a class="cta-link" href="/">Open Shielded Wallet</a>
             <button id="run">Run Preflight</button>
           </div>
-          <p id="status" role="status">Baseline diagnostic only (no HTTP CSP on this page). Protected zero-leak app: <code>/</code>.</p>
+          <p id="status" role="status">Diagnostic baseline only (no HTTP CSP). Protected wallet: <code>/</code>.</p>
         </div>
         <div class="hero-ascii" id="hero-ascii" role="img" aria-label="Animated Sphinx packet waves traversing Nym 3-hop mixnet to BSC Testnet 0x61"></div>
       </section>
       <div class="grid">
         <article>
           <h2>Shielded Wallet &amp; Agent P2P</h2>
-          <p>BSC97 TacitEvmPool (tBNB + BEP-20 tUSD) over Nym, 9-vector guard, Multicall3, Groth16 prover, and anonymous A2A payments.</p>
-          <a href="/">Open Protected App</a>
+          <p>Private tBNB &amp; tUSD pools over Nym with 9-vector guard, Groth16 prover, and Agent P2P.</p>
+          <a href="/">Open Wallet</a>
         </article>
         <article>
           <h2>HTTP CSP Control</h2>
-          <p>JS guard omitted. Proves HTTP CSP alone blocks clearnet HTTPS RPC &amp; Echo.</p>
-          <a href="/bypass-control.html">Open HTTP CSP Lab</a>
+          <p>No JS guard. Proves browser HTTP CSP alone blocks direct RPC &amp; Echo.</p>
+          <a href="/bypass-control.html">Open CSP Lab</a>
         </article>
         <article>
-          <h2>Local Anvil Gate</h2>
-          <p>Loopback chain 1337 sandbox wallet (<code>npm run local:serve</code>).</p>
-          <a href="/protected.html">Open Local Sandbox</a>
+          <h2>Local Anvil Sandbox</h2>
+          <p>Offline chain 1337 lifecycle test (<code>npm run local:serve</code>).</p>
+          <a href="/protected.html">Open Sandbox</a>
         </article>
       </div>
       <pre id="result" hidden></pre>
-      <footer>Diagnostic baseline only · Never used as a fallback for <code>/</code> or <code>/bsc97.html</code></footer>
+      <footer>Diagnostic baseline only · Never used as a fallback for <code>/</code></footer>
     </main>
     <script type="module" src="/src/app.ts"></script>
   </body>

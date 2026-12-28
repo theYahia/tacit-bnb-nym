@@ -29,10 +29,10 @@ const violations: { readonly directive: string; readonly blocked: string }[] = [
 
 const fetchDesc = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
 const guardAbsent = fetchDesc?.writable !== false;
-el('csp-fetch-writable').textContent = guardAbsent ? 'true (JS guard intentionally absent)' : 'UNEXPECTED_LOCKED';
+el('csp-fetch-writable').textContent = guardAbsent ? 'true (JS guard absent)' : 'UNEXPECTED_LOCKED';
 statusEl.textContent = guardAbsent
-  ? 'JS guard confirmed absent (fetch is writable). Any clearnet block below is enforced strictly by HTTP Content-Security-Policy.'
-  : 'WARNING: fetch is non-writable on CSP control page!';
+  ? 'JS guard absent — clearnet blocks below are enforced strictly by HTTP CSP.'
+  : 'WARNING: fetch is locked on CSP control page.';
 statusEl.dataset.tone = guardAbsent ? 'ok' : 'error';
 
 document.addEventListener('securitypolicyviolation', (event: SecurityPolicyViolationEvent): void => {
@@ -56,10 +56,9 @@ btn('btn-csp-fetch').addEventListener('click', (): void => {
       el('csp-fetch-out').textContent = 'UNEXPECTED_SUCCESS (CSP MISSING!)';
       feedback.textContent = 'Direct RPC succeeded — HTTP Content-Security-Policy header is missing!';
       feedback.dataset.tone = 'error';
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : 'BLOCKED';
-      el('csp-fetch-out').textContent = `Blocked by browser CSP (${msg})`;
-      feedback.textContent = 'Direct fetch(BSC97 RPC) rejected by browser HTTP CSP with 0 HTTP responses.';
+    } catch {
+      el('csp-fetch-out').textContent = 'Blocked by CSP';
+      feedback.textContent = 'Direct fetch(RPC) blocked by HTTP CSP (0 responses).';
       feedback.dataset.tone = 'ok';
       cspAscii.recordBlocked('fetch', Math.max(1, violations.length));
     }
@@ -78,8 +77,8 @@ btn('btn-csp-xhr').addEventListener('click', (): void => {
     feedback.dataset.tone = 'error';
   };
   xhr.onerror = (): void => {
-    el('csp-xhr-out').textContent = 'Blocked by browser CSP (network error, 0 responses)';
-    feedback.textContent = 'Direct XHR(Echo) rejected by browser HTTP CSP with 0 HTTP responses.';
+    el('csp-xhr-out').textContent = 'Blocked by CSP';
+    feedback.textContent = 'Direct XHR(Echo) blocked by HTTP CSP (0 responses).';
     feedback.dataset.tone = 'ok';
     cspAscii.recordBlocked('xhr', Math.max(1, violations.length));
   };
@@ -120,12 +119,12 @@ btn('btn-csp-nym').addEventListener('click', (): void => {
       const chainId = String(await transport.rpc('eth_chainId', []));
       const ip = await transport.echo();
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
-      el('csp-nym-chain').textContent = `${chainId} (BSC Testnet 97)`;
-      el('csp-nym-echo').textContent = `Received via Nym (sha256: ${hexOf(new Uint8Array(digest)).slice(0, 14)}…)`;
-      feedback.textContent = 'Nym mixnet RPC + Echo succeeded under exact HTTP CSP that blocked direct requests.';
+      el('csp-nym-chain').textContent = `${chainId} (BSC97)`;
+      el('csp-nym-echo').textContent = `sha256: ${hexOf(new Uint8Array(digest)).slice(0, 14)}…`;
+      feedback.textContent = 'Nym RPC & Echo passed under the same HTTP CSP.';
       feedback.dataset.tone = 'ok';
       cspAscii.setNymState('ok', `${chainId} · PASS`);
-      statusEl.textContent = 'Independent HTTP CSP control passed: clearnet blocked by browser CSP, Nym mixnet verified chain 0x61.';
+      statusEl.textContent = 'HTTP CSP control passed: clearnet blocked, Nym verified chain 0x61.';
       statusEl.dataset.tone = 'ok';
     } catch (error) {
       feedback.textContent = `Nym probe failed closed: ${error instanceof Error ? error.message : 'NYM_FAILED'}`;

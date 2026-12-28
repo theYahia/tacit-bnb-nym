@@ -34,8 +34,8 @@
     <main class="shell">
       <div class="section-head">
         <div>
-          <h1>HTTP Content-Security-Policy Negative Control</h1>
-          <p>Proves that even without the JavaScript guard installed, the browser's HTTP <code>Content-Security-Policy</code> alone blocks clearnet RPC/Echo requests while allowing Nym mixnet <code>wss:</code> traffic.</p>
+          <h1>HTTP CSP Control</h1>
+          <p>JS guard is intentionally absent here. Proves browser HTTP <code>Content-Security-Policy</code> alone blocks clearnet RPC/Echo while Nym <code>wss:</code> traffic succeeds.</p>
         </div>
       </div>
 
@@ -49,7 +49,7 @@
 
       <section class="csp-grid" aria-label="CSP verification panels">
         <div class="panel">
-          <div class="panel-bar"><h2>JS Guard Absent</h2></div>
+          <div class="panel-bar"><h2>Guard Status</h2></div>
           <dl class="wallet-meta">
             <div><dt>fetch writable</dt><dd id="csp-fetch-writable">Checking…</dd></div>
             <div><dt>CSP Violations</dt><dd id="csp-violation-count">0</dd></div>
@@ -58,7 +58,7 @@
         </div>
 
         <div class="panel">
-          <div class="panel-bar"><h2>Direct Clearnet Test</h2></div>
+          <div class="panel-bar"><h2>Direct Requests (Blocked)</h2></div>
           <div class="btn-row-2">
             <button type="button" id="btn-csp-fetch" class="btn-primary">fetch(RPC)</button>
             <button type="button" id="btn-csp-xhr" class="btn-secondary">XHR(Echo)</button>
@@ -72,8 +72,8 @@
         </div>
 
         <div class="panel">
-          <div class="panel-bar"><h2>Nym Under Same CSP</h2></div>
-          <button type="button" id="btn-csp-nym" class="btn-primary btn-full">Run Nym eth_chainId</button>
+          <div class="panel-bar"><h2>Nym Mixnet (Allowed)</h2></div>
+          <button type="button" id="btn-csp-nym" class="btn-primary btn-full">Run Nym Check</button>
           <p id="csp-nym-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
           <dl class="wallet-meta">
             <div><dt>Chain</dt><dd id="csp-nym-chain">-</dd></div>
@@ -84,8 +84,8 @@
     </main>
 
     <footer class="foot">
-      <span>HTTP CSP Negative Control · No JS Guard</span>
-      <span>Inspect DevTools → Console &amp; Network to verify 0 clearnet RPC packets</span>
+      <span>HTTP CSP Control · No JS Guard</span>
+      <span>Check DevTools → Console &amp; Network (0 direct RPC responses)</span>
     </footer>
   </div>
   <script type="module" src="/src/bypass/app.ts"></script>

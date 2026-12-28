@@ -76,7 +76,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
   tbnb: Object.freeze({
     id: 'tbnb',
     symbol: 'tBNB',
-    label: 'BSC97 Native tBNB Pool',
+    label: 'Native tBNB Pool',
     pool: BSC97_POOL_CHECKPOINT.pool,
     token: ZERO,
     deployBlock: '0x8ff90f1',
@@ -91,7 +91,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
   tusd: Object.freeze({
     id: 'tusd',
     symbol: 'tUSD',
-    label: 'BSC97 BEP-20 tUSD Shielded Pool',
+    label: 'BEP-20 tUSD Pool',
     pool: BSC97_BEP20_CHECKPOINT.pool,
     token: BSC97_BEP20_CHECKPOINT.bep20Contract,
     deployBlock: BSC97_BEP20_CHECKPOINT.deployBlock,
@@ -99,7 +99,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
     exitRecipient: BSC97_BEP20_CHECKPOINT.exitRecipient,
     exitTx: BSC97_BEP20_CHECKPOINT.gaslessExitTx,
     defaultPoolBal: '95.000000 tUSD',
-    defaultExitBal: '29.000000 tUSD (0 tBNB gas)',
+    defaultExitBal: '29.000000 tUSD (0 gas)',
     quickChips: ['5', '10', '25'],
     checkpoint: BSC97_BEP20_CHECKPOINT,
   }),
@@ -278,7 +278,7 @@ function renderAudit(): void {
   el('header-tunnel-tag').setAttribute('data-leaked', String(totalLeaks > 0));
   el('audit-badge').textContent = totalLeaks > 0
     ? `WARNING: ${totalLeaks} direct leak(s)`
-    : '0 direct RPC / echo / unknown leaks';
+    : '0 direct leaks';
 }
 
 function classifyUrl(raw: string): void {
@@ -351,9 +351,7 @@ const FLOW_META: Readonly<Record<string, readonly [string, string]>> = {
 };
 const liveProbeCells = new Map<string, HTMLTableCellElement>();
 function renderBenchmarkTable(): void {
-  const totalWarm = benchmarkReport.warmSummary.reduce((sum, s) => sum + s.succeeded, 0);
-  const totalAttempted = benchmarkReport.warmSummary.reduce((sum, s) => sum + s.attempted, 0);
-  el('bench-meta').textContent = `${benchmarkReport.plannedExecutions} runs · ${totalWarm}/${totalAttempted} warm · ${benchmarkReport.multicall3SpeedupRatio}× Multicall3 speedup · ${benchmarkReport.echoComparison.differingPairs}/${benchmarkReport.echoComparison.pairs} echo diff · ${benchmarkReport.nymDirectRpcAttempts} leaks`;
+  el('bench-meta').textContent = `${benchmarkReport.plannedExecutions} runs · ${benchmarkReport.multicall3SpeedupRatio}× Multicall3 speedup · ${benchmarkReport.echoComparison.differingPairs}/${benchmarkReport.echoComparison.pairs} echo diff · ${benchmarkReport.nymDirectRpcAttempts} leaks`;
   const benchBody = el('bench-table');
   benchBody.textContent = '';
   for (const flowId of ['POOL_HISTORY', 'POOL_RECOVERY_READ_ONLY', 'POOL_RECEIPT_CONFIRMATION', 'POOL_MULTICALL3_SNAPSHOT'] as const) {
@@ -460,31 +458,31 @@ function syncActionModeUi(): void {
   if (mode === 'deposit') {
     extra.hidden = true;
     uriRow.hidden = true;
-    lead.textContent = `Shield into ${p.symbol} pool: `;
+    lead.textContent = 'Deposit: ';
     helper.appendChild(lead);
     helper.appendChild(document.createTextNode(
       p.id === 'tbnb'
-        ? 'seals a 0.001 tBNB note owned strictly by your bp1 stealth key. Local proving requires 0 tBNB.'
-        : 'seals a BEP-20 tUSD note owned strictly by your bp1 stealth key. Local proving requires 0 tBNB.',
+        ? 'shields 0.001 tBNB into a private note owned by your bp1 key.'
+        : 'shields a BEP-20 tUSD note owned by your bp1 key.',
     ));
   } else if (mode === 'payment') {
     extra.hidden = false;
     uriRow.hidden = false;
-    recLabel.textContent = 'Recipient Stealth Address (bp1…)';
+    recLabel.textContent = 'Recipient Stealth Address (bp1)';
     recInput.placeholder = 'bp1…';
     recInput.maxLength = 203;
-    lead.textContent = 'Anonymous in-pool transfer (bp1 → bp1): ';
+    lead.textContent = 'Private Send: ';
     helper.appendChild(lead);
-    helper.appendChild(document.createTextNode('zero sender, zero recipient, and zero amount visible on BSC. Change returns privately to your bp1 key.'));
+    helper.appendChild(document.createTextNode('transfers bp1 → bp1 with hidden sender, receiver, amount, and encrypted change.'));
   } else {
     extra.hidden = false;
     uriRow.hidden = true;
-    recLabel.textContent = 'Fresh Public Exit Address (0x…)';
-    recInput.placeholder = '0x… (fresh unlinkable address)';
+    recLabel.textContent = 'Exit Address (0x)';
+    recInput.placeholder = '0x… fresh address';
     recInput.maxLength = 42;
-    lead.textContent = 'Unlinkable exit to 0x address: ';
+    lead.textContent = 'Gasless Exit: ';
     helper.appendChild(lead);
-    helper.appendChild(document.createTextNode('breaks on-chain link from your original deposit; BEP-20 relayer fees are bound inside the Groth16 proof.'));
+    helper.appendChild(document.createTextNode('withdraws to a fresh 0x address; relayer fee is bound inside the ZK proof.'));
   }
   renderQuickChips();
 }
@@ -517,17 +515,17 @@ function refreshRequestUri(): void {
 
 function applyCheckpointPreview(): void {
   const p = activeProfile();
-  el('m-chain').textContent = '0x61 (BSC97 · checkpoint)';
+  el('m-chain').textContent = '0x61 · checkpoint';
   el('m-root').textContent = p.checkpoint.root.slice(0, 14) + '…' + p.checkpoint.root.slice(-8);
   el('m-root').title = p.checkpoint.root;
   el('m-leaves').textContent = `${p.checkpoint.leavesCount} leaves · ${p.checkpoint.logs.length} txs · ${p.checkpoint.nullifiers.length} spent`;
   el('m-pool-bal').textContent = p.defaultPoolBal;
   el('m-exit-bal').textContent = p.defaultExitBal;
-  el('m-latency').textContent = 'Click Connect / Audit';
+  el('m-latency').textContent = 'Not scanned';
   el('wallet-pool-label').textContent = p.label;
   el('action-asset-badge').textContent = p.symbol;
   el('wallet-pool-summary').textContent = `Pool: ${p.defaultPoolBal} · ${p.checkpoint.leavesCount} leaves`;
-  el('wallet-sync-badge').textContent = 'Checkpoint verified';
+  el('wallet-sync-badge').textContent = 'Checkpoint ready';
   inputEl('action-amount').value = p.quickChips[0] ?? '0.0003';
   inputEl('req-uri-amount').value = p.id === 'tusd' ? '5' : '0.0003';
 
@@ -536,7 +534,7 @@ function applyCheckpointPreview(): void {
   const srcLink = document.getElementById('link-pool-sourcify');
   if (srcLink instanceof HTMLAnchorElement) srcLink.href = `https://repo.sourcify.dev/97/${p.pool}`;
   asciiViz.setPoolSummary(`${p.pool.slice(0, 8)}…${p.pool.slice(-4)} · ${p.symbol}`);
-  setFeedback('scan-feedback', `Verified ${p.symbol} checkpoint loaded · Connect Nym to re-verify live via Multicall3`, 'ok');
+  setFeedback('scan-feedback', `${p.symbol} checkpoint loaded`, 'ok');
   syncActionModeUi();
   refreshRequestUri();
 }
@@ -556,7 +554,7 @@ function selectAsset(next: 'tbnb' | 'tusd'): void {
   el('m-proof').textContent = 'Not run';
   el('m-prove-ms').textContent = '-';
   el('prove-feedback').textContent = ephemeralKeys === null
-    ? 'Step 1: Click Open Stealth Wallet on the left (0 tBNB required) to enable local Groth16 proving.'
+    ? 'Open a stealth wallet on the left to generate a proof.'
     : '';
   el('broadcast-feedback').textContent = '';
   const txLink = el('broadcast-tx-link');
@@ -565,7 +563,7 @@ function selectAsset(next: 'tbnb' | 'tusd'): void {
   applyCheckpointPreview();
   updateShieldedBalanceDisplay();
   syncWalletControls();
-  setStatus(`Switched active shielded pool to ${activeProfile().symbol} (${activeProfile().pool.slice(0, 10)}…).`, 'ok');
+  setStatus(`Switched to ${activeProfile().symbol} pool (${activeProfile().pool.slice(0, 10)}…).`, 'ok');
 }
 btn('btn-asset-tbnb').addEventListener('click', () => selectAsset('tbnb'));
 btn('btn-asset-tusd').addEventListener('click', () => selectAsset('tusd'));
@@ -595,10 +593,10 @@ function syncWalletControls(): void {
   btn('btn-nym-echo').disabled = !hasTunnel;
   btn('btn-live-3flow').disabled = !hasTunnel;
   const echoNode = el('m-nym-echo');
-  if (hasTunnel && echoNode.textContent === 'Connect Nym first') {
-    echoNode.textContent = 'Ready (click Nym Echo)';
-  } else if (!hasTunnel && echoNode.textContent === 'Ready (click Nym Echo)') {
-    echoNode.textContent = 'Connect Nym first';
+  if (hasTunnel && echoNode.textContent === 'Not run') {
+    echoNode.textContent = 'Ready';
+  } else if (!hasTunnel && echoNode.textContent === 'Ready') {
+    echoNode.textContent = 'Not run';
   }
   updateHeaderBadge();
 }
@@ -610,9 +608,9 @@ selectEl('rpc-select').addEventListener('change', (): void => {
   asciiViz.setRpcHost(nextHost);
   if (nymTransport !== null && nymTransport.state() === 'ready') {
     nymTransport.setRpcUrl(nextRpc);
-    setStatus(`Switched active Nym tunnel target to ${nextHost} (instant, 0 clearnet).`, 'ok');
+    setStatus(`Nym target switched to ${nextHost} · 0 direct leaks.`, 'ok');
   } else {
-    setStatus(`Selected Nym RPC target: ${nextHost}. Click Connect Nym to verify via mixnet.`, 'ok');
+    setStatus(`Target RPC: ${nextHost}. Connect Nym to query via mixnet.`, 'ok');
   }
 });
 
@@ -701,7 +699,7 @@ function updateShieldedBalanceDisplay(): { readonly balanceWei: bigint; readonly
   const p = activeProfile();
   if (privateWallet === null || liveHistory === null) {
     el('m-priv-bal').textContent = `0.000000 ${p.symbol}`;
-    el('m-priv-notes').textContent = '0 unspent notes';
+    el('m-priv-notes').textContent = '0 notes';
     return { balanceWei: 0n, unspentNotes: 0 };
   }
   const asset = poolAsset({ chainId: CHAIN_ID, pool: p.pool, token: p.token });
@@ -715,7 +713,7 @@ function updateShieldedBalanceDisplay(): { readonly balanceWei: bigint; readonly
     }
   }
   el('m-priv-bal').textContent = formatUnits(balanceWei, p.symbol);
-  el('m-priv-notes').textContent = `${unspentNotes} unspent note${unspentNotes === 1 ? '' : 's'}`;
+  el('m-priv-notes').textContent = `${unspentNotes} note${unspentNotes === 1 ? '' : 's'}`;
   if (selectEl('wallet-action').value === 'exit' && balanceWei > 0n) {
     const whole = balanceWei / 10n ** 18n;
     const frac = (balanceWei % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
@@ -734,13 +732,13 @@ btn('btn-reset-tunnel').addEventListener('click', (): void => {
     if (wasReady) wasmTunnelTornDown = true;
     routeViz.dataset.active = 'idle';
     asciiViz.setState('idle');
-    setRibbonState('idle', 'Nym Disconnected');
-    el('m-nym-echo').textContent = 'Connect Nym first';
+    setRibbonState('idle', 'Nym · Offline');
+    el('m-nym-echo').textContent = 'Not run';
     syncWalletControls();
     setStatus(
       wasReady
-        ? 'Nym WASM tunnel disconnected cleanly. Reload the page to open a fresh Nym tunnel.'
-        : 'Cleared failed Nym bootstrap state. Click Connect Nym to retry.',
+        ? 'Nym tunnel disconnected. Reload to open a new tunnel.'
+        : 'Nym state cleared. Click Connect Nym to retry.',
       'ok',
     );
   })();
@@ -755,16 +753,16 @@ async function runPoolScanOverNym(): Promise<void> {
   const t0 = performance.now();
   routeViz.dataset.active = 'busy';
   asciiViz.setState('busy');
-  setRibbonState('busy', 'Connecting Nym…');
+  setRibbonState('busy', 'Nym · Connecting…');
   setProgress('scan-progress-wrap', 'scan-progress-bar', 12);
-  setStatus(`Connecting Nym 3-hop mixnet and verifying ${p.symbol} pool via Multicall3 (0 direct RPC)…`, 'busy');
-  setFeedback('scan-feedback', 'Connecting Nym tunnel (10–40s cold start)…', 'busy');
+  setStatus(`Connecting Nym mixnet and scanning ${p.symbol} pool…`, 'busy');
+  setFeedback('scan-feedback', 'Connecting Nym (10–40s cold)…', 'busy');
   try {
     const t = await ensureNym();
     if (epoch !== assetEpoch) return;
     setProgress('scan-progress-wrap', 'scan-progress-bar', 40);
-    setRibbonState('busy', 'Scanning via Nym…');
-    setFeedback('scan-feedback', `Tunnel ready. Running Multicall3 snapshot + ${p.symbol} Merkle verify via Nym…`, 'busy');
+    setRibbonState('busy', 'Nym · Scanning…');
+    setFeedback('scan-feedback', `Scanning ${p.symbol} via Multicall3…`, 'busy');
     const queryStart = performance.now();
     const mcCalls = buildPoolSnapshotCalls({
       pool: p.pool,
@@ -799,38 +797,38 @@ async function runPoolScanOverNym(): Promise<void> {
     liveHistory = history;
     const rootHex = '0x' + zk.tree(history.leaves).root.toString(16).padStart(64, '0');
     if (rootHex.toLowerCase() !== snapshot.root.toLowerCase()) throw new Error('MULTICALL3_ROOT_MISMATCH');
-    el('m-chain').textContent = '0x61 (BSC97 · LIVE)';
+    el('m-chain').textContent = '0x61 · BSC97 LIVE';
     el('m-root').textContent = rootHex.slice(0, 14) + '…' + rootHex.slice(-8);
     el('m-root').title = rootHex;
     el('m-leaves').textContent = `${history.leaves.length} leaves · ${history.transacts.length} txs · ${history.spent.size} spent`;
     el('m-pool-bal').textContent = formatUnits(snapshot.poolBalanceWei, p.symbol);
     el('m-pool-bal').title = `${snapshot.poolBalanceWei.toString()} wei`;
     el('m-exit-bal').textContent = p.id === 'tusd'
-      ? `${formatUnits(snapshot.exitBalanceWei, p.symbol)} (0 tBNB gas)`
+      ? `${formatUnits(snapshot.exitBalanceWei, p.symbol)} (0 gas)`
       : formatUnits(snapshot.exitBalanceWei, p.symbol);
     el('m-exit-bal').title = `${snapshot.exitBalanceWei.toString()} wei`;
     el('m-latency').textContent = !wasWarm
       ? `${queryMs} ms (${totalMs} ms cold)`
-      : (lastTunnelConnectMs !== null ? `${queryMs} ms (warm · ${lastTunnelConnectMs} ms cold)` : `${queryMs} ms (warm)`);
-    el('wallet-pool-summary').textContent = `Pool: ${formatUnits(snapshot.poolBalanceWei, p.symbol)} · ${history.leaves.length} leaves (LIVE)`;
-    el('wallet-sync-badge').textContent = `Live via Nym · ${queryMs} ms`;
+      : (lastTunnelConnectMs !== null ? `${queryMs} ms warm (${lastTunnelConnectMs} ms cold)` : `${queryMs} ms warm`);
+    el('wallet-pool-summary').textContent = `Pool: ${formatUnits(snapshot.poolBalanceWei, p.symbol)} · ${history.leaves.length} leaves`;
+    el('wallet-sync-badge').textContent = `Live · ${queryMs} ms`;
     updateShieldedBalanceDisplay();
     routeViz.dataset.active = 'ok';
     asciiViz.setState('ok');
     asciiViz.setPoolSummary(`${history.leaves.length} leaves · ${formatUnits(snapshot.poolBalanceWei, p.symbol)}`);
-    setRibbonState('ok', `Nym 3-Hop · Live (${queryMs} ms)`);
+    setRibbonState('ok', `Nym · Live (${queryMs} ms)`);
     setProgress('scan-progress-wrap', 'scan-progress-bar', null);
-    setFeedback('scan-feedback', `Verified live BSC97 ${p.symbol} Merkle root + Multicall3 via Nym in ${queryMs} ms (0 direct RPC).`, 'ok');
-    setStatus(`Live BSC97 ${p.symbol} pool verified through Nym mixnet (${history.transacts.length} Transact events, Merkle root matched).`, 'ok');
+    setFeedback('scan-feedback', `Live via Nym · ${queryMs} ms`, 'ok');
+    setStatus(`${p.symbol} pool verified live via Nym (${queryMs} ms · 0 direct leaks).`, 'ok');
   } catch (error) {
     if (epoch !== assetEpoch) return;
     routeViz.dataset.active = 'idle';
     asciiViz.setState('error');
-    setRibbonState('error', 'Fail-Closed (0 Clearnet)');
+    setRibbonState('error', 'Fail-Closed');
     setProgress('scan-progress-wrap', 'scan-progress-bar', null);
     const msg = error instanceof Error ? error.message : 'NYM_SCAN_FAILED';
-    setFeedback('scan-feedback', `Scan failed closed (no direct fallback): ${msg}`, 'error');
-    setStatus(`Nym scan failed closed without direct fallback: ${msg}`, 'error');
+    setFeedback('scan-feedback', `Failed closed: ${msg}`, 'error');
+    setStatus(`Nym scan failed closed (0 direct fallback): ${msg}`, 'error');
     throw error;
   } finally {
     scanBtn.disabled = false;
@@ -890,11 +888,11 @@ async function runNineVectorBypassTest(): Promise<boolean> {
     ? 'VERIFIED LIVE: 9/9 Clearnet & Escape Vectors BLOCKED · 0 packets'
     : `WARNING: only ${passed}/9 vectors blocked`;
   setFeedback('bypass-feedback', allOk
-    ? 'All 9 clearnet & realm-escape vectors blocked synchronously (0 packets sent).'
-    : `Guard mismatch (${passed}/9 blocked)!`, allOk ? 'ok' : 'error');
+    ? '9/9 vectors blocked · 0 packets sent'
+    : `Guard mismatch (${passed}/9 blocked)`, allOk ? 'ok' : 'error');
   setStatus(allOk
-    ? '9-vector bypass prevention verified live: fetch, XHR, sendBeacon, SSE, unlisted RPC-WS, WebRTC, WebTransport, blob Worker, and iframe all blocked (0 leaks).'
-    : 'Bypass check failed!', allOk ? 'ok' : 'error');
+    ? '9/9 clearnet & escape vectors blocked · 0 leaks.'
+    : 'Guard check failed.', allOk ? 'ok' : 'error');
   return allOk;
 }
 
@@ -914,9 +912,9 @@ async function runNymEcho(): Promise<void> {
     const ms = Math.round(performance.now() - t0);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
     const shortHash = hexOf(new Uint8Array(digest)).slice(0, 14);
-    el('m-nym-echo').textContent = `Exit IP via Nym in ${ms} ms (sha256: ${shortHash}…)`;
+    el('m-nym-echo').textContent = `${ms} ms · sha256: ${shortHash}…`;
     routeViz.dataset.active = 'ok';
-    setFeedback('bypass-feedback', `Nym echo succeeded in ${ms} ms (raw IP redacted, 0 direct requests).`, 'ok');
+    setFeedback('bypass-feedback', `Nym echo ok (${ms} ms · IP redacted)`, 'ok');
   } catch (error) {
     setFeedback('bypass-feedback', `Nym echo failed closed: ${error instanceof Error ? error.message : 'ECHO_FAILED'}`, 'error');
     throw error;
@@ -1019,7 +1017,7 @@ function enrollFreshWallet(): void {
   const seed = new Uint8Array(new ArrayBuffer(32));
   crypto.getRandomValues(seed);
   installIdentity(seed);
-  setFeedback('prove-feedback', 'Stealth bp1 identity created in memory. Export an encrypted backup envelope to keep notes across reloads.', 'ok');
+  setFeedback('prove-feedback', 'Wallet open in memory. Ready to generate a Groth16 proof.', 'ok');
 }
 btn('btn-enroll').addEventListener('click', enrollFreshWallet);
 
@@ -1177,10 +1175,10 @@ async function runLocalGroth16Prove(): Promise<void> {
     if (epoch !== assetEpoch) return;
     preparedTx = { pool: p.pool, calldata, valueWei, kind: action };
     setProgress('prove-progress-wrap', 'prove-progress-bar', null);
-    el('m-proof').textContent = `VERIFIED (${action}) vs transact_vk.json (sha256: ${hexOf(new Uint8Array(digest)).slice(0, 18)}…)`;
-    el('m-prove-ms').textContent = `${(calldata.length - 2) / 2} bytes calldata · ${ms} ms`;
-    setFeedback('prove-feedback', `Groth16 ${action} proof generated & verified locally in ${ms} ms (${sourceLabel}).`, 'ok');
-    setStatus(`Browser Groth16 ${action} proof verified locally in ${ms} ms against ${sourceLabel}.`, 'ok');
+    el('m-proof').textContent = `VERIFIED (${action}) · sha256: ${hexOf(new Uint8Array(digest)).slice(0, 14)}…`;
+    el('m-prove-ms').textContent = `${(calldata.length - 2) / 2} B · ${ms} ms`;
+    setFeedback('prove-feedback', `Groth16 ${action} proof verified locally in ${ms} ms.`, 'ok');
+    setStatus(`Groth16 ${action} proof verified locally (${ms} ms).`, 'ok');
   } catch (error) {
     if (epoch !== assetEpoch) return;
     setProgress('prove-progress-wrap', 'prove-progress-bar', null);
@@ -1233,7 +1231,7 @@ function initAgentPlayground(assetSymbol?: AgentAssetSymbol): void {
     settledHistory: null,
     verified: false,
   };
-  el('agent-policy-badge').textContent = sym === 'tUSD' ? 'Policy: Cap ≤ 10 tUSD' : 'Policy: Cap ≤ 0.001 tBNB';
+  el('agent-policy-badge').textContent = sym === 'tUSD' ? 'Cap ≤ 10 tUSD' : 'Cap ≤ 0.001 tBNB';
   el('agent-buyer-bp1').textContent = buyer.address;
   el('agent-buyer-bp1').title = buyer.address;
   el('agent-seller-bp1').textContent = seller.address;
@@ -1242,17 +1240,17 @@ function initAgentPlayground(assetSymbol?: AgentAssetSymbol): void {
   el('agent-seller-bal').textContent = formatUnits(0n, sym);
   inputEl('agent-inv-amount').value = sym === 'tUSD' ? '5' : '0.0003';
   inputEl('agent-uri-out').value = '';
-  el('agent-receipt-json').textContent = 'Awaiting Agent A private settlement…';
+  el('agent-receipt-json').textContent = 'Waiting for Agent A payment…';
   el('agent-gate-banner').dataset.unlocked = 'false';
-  el('agent-gate-title').textContent = 'HTTP 402 · Payment Required';
-  el('agent-gate-detail').textContent = 'Issue a stealth invoice, settle via Groth16, and verify the receipt to unlock Agent B\'s paid resource.';
+  el('agent-gate-title').textContent = 'HTTP 402 · Locked';
+  el('agent-gate-detail').textContent = 'Issue an invoice, pay via Groth16, and verify the receipt to unlock.';
   btn('btn-agent-copy-uri').disabled = true;
   btn('btn-agent-send-to-wallet').disabled = true;
   btn('btn-agent-pay').disabled = true;
   btn('btn-agent-verify').disabled = true;
   btn('btn-agent-copy-receipt').disabled = true;
   setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', null);
-  setFeedback('agent-feedback', `Initialized fresh bp1 stealth agents (${sym} pool, zero 0x wallets).`, 'ok');
+  setFeedback('agent-feedback', `Ready (${sym} pool · no 0x wallets).`, 'ok');
 }
 initAgentPlayground('tUSD');
 
@@ -1285,8 +1283,8 @@ function runAgentStep1Invoice(): void {
     btn('btn-agent-pay').disabled = false;
     btn('btn-agent-verify').disabled = true;
     btn('btn-agent-copy-receipt').disabled = true;
-    el('agent-receipt-json').textContent = 'Invoice issued. Ready for Agent A to generate Groth16 bp1 → bp1 proof…';
-    setFeedback('agent-feedback', `Step 1 complete: Agent B issued stealth invoice ${invoice.invoiceId} for ${invoice.amount} ${invoice.assetSymbol} (0x-free).`, 'ok');
+    el('agent-receipt-json').textContent = 'Invoice ready — click 2. Pay Privately.';
+    setFeedback('agent-feedback', `Invoice ${invoice.invoiceId} issued for ${invoice.amount} ${invoice.assetSymbol}.`, 'ok');
   } catch (err) {
     setFeedback('agent-feedback', `Invoice error: ${err instanceof Error ? err.message : 'INVALID_INVOICE'}`, 'error');
     throw err;
@@ -1303,7 +1301,7 @@ async function runAgentStep2Pay(): Promise<void> {
   payBtn.disabled = true;
   const t0 = performance.now();
   setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', 10);
-  setFeedback('agent-feedback', 'Step 2: Agent A sealing 65B ECDH note + computing real Groth16 BN254 bp1 → bp1 proof…', 'busy');
+  setFeedback('agent-feedback', 'Generating Groth16 bp1 → bp1 proof locally…', 'busy');
   try {
     const parsed = parseTacitPayUri(state.invoiceUri);
     const capWei = state.assetSymbol === 'tUSD' ? 10n * 10n ** 18n : 1_000_000_000_000_000n;
@@ -1353,8 +1351,8 @@ async function runAgentStep2Pay(): Promise<void> {
     btn('btn-agent-copy-receipt').disabled = false;
     btn('btn-agent-verify').disabled = false;
     setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', null);
-    setFeedback('agent-feedback', `Step 2 complete in ${ms} ms: Groth16 BN254 bp1 → bp1 verified locally, encrypted change returned to Agent A, receipt emitted.`, 'ok');
-    setStatus(`Agent A privately paid Agent B (${parsed.amount} ${parsed.assetSymbol}) with real Groth16 BN254 proof in ${ms} ms.`, 'ok');
+    setFeedback('agent-feedback', `Paid privately in ${ms} ms · receipt ready for Agent B.`, 'ok');
+    setStatus(`Agent A paid Agent B ${parsed.amount} ${parsed.assetSymbol} privately (${ms} ms).`, 'ok');
   } catch (err) {
     if (epoch !== agentEpoch) return;
     setProgress('agent-pay-progress-wrap', 'agent-pay-progress-bar', null);
@@ -1377,11 +1375,11 @@ function runAgentStep3Verify(): void {
   agentState.verified = true;
   el('agent-seller-bal').textContent = formatUnits(sellerInbox.balanceWei, agentState.assetSymbol);
   el('agent-gate-banner').dataset.unlocked = 'true';
-  el('agent-gate-title').textContent = `HTTP 200 · PAID (${formatUnits(BigInt(check.verifiedAmountWei ?? '0'), agentState.assetSymbol)}) · UNLOCKED`;
-  el('agent-gate-detail').textContent = `Stateless verifyPayment() & Seller view-key openNote() both matched canonical leaf #${agentState.receipt.leafIndex}. Sender identity remains mathematically hidden.`;
+  el('agent-gate-title').textContent = `HTTP 200 · Unlocked (${formatUnits(BigInt(check.verifiedAmountWei ?? '0'), agentState.assetSymbol)})`;
+  el('agent-gate-detail').textContent = `Verified via verifyPayment() & view key (leaf #${agentState.receipt.leafIndex}). Sender stays anonymous.`;
   btn('btn-agent-verify').disabled = true;
-  setFeedback('agent-feedback', `Step 3 complete: Agent B verified receipt & decrypted ${formatUnits(sellerInbox.balanceWei, agentState.assetSymbol)} (${sellerInbox.unspentNotes} unspent note). Resource unlocked!`, 'ok');
-  setStatus(`Agent B verified anonymous P2P payment (${formatUnits(sellerInbox.balanceWei, agentState.assetSymbol)}) and unlocked paid API resource.`, 'ok');
+  setFeedback('agent-feedback', `Verified & unlocked: ${formatUnits(sellerInbox.balanceWei, agentState.assetSymbol)} received anonymously.`, 'ok');
+  setStatus(`Agent B unlocked resource (${formatUnits(sellerInbox.balanceWei, agentState.assetSymbol)} verified).`, 'ok');
 }
 
 btn('btn-agent-invoice').addEventListener('click', () => {
@@ -1447,37 +1445,37 @@ btn('btn-judge-audit').addEventListener('click', (): void => {
     switchMode('audit');
     const t0 = performance.now();
     try {
-      setAuditStep('step-nym', 'busy', '[1] Nym 3-Hop');
-      setAuditStep('step-mc3', 'idle', '[2] Multicall3 Pool');
-      setAuditStep('step-guard', 'idle', '[3] 9-Vec Guard');
-      setAuditStep('step-echo', 'idle', '[4] Nym Echo');
-      setAuditStep('step-zk', 'idle', '[5] Groth16 Proof');
+      setAuditStep('step-nym', 'busy', '1. Nym 3-Hop');
+      setAuditStep('step-mc3', 'idle', '2. Multicall3');
+      setAuditStep('step-guard', 'idle', '3. 9-Vec Guard');
+      setAuditStep('step-echo', 'idle', '4. Nym Echo');
+      setAuditStep('step-zk', 'idle', '5. Groth16');
 
       await ensureNym();
-      setAuditStep('step-nym', 'ok', '[1] Nym 3-Hop');
+      setAuditStep('step-nym', 'ok', '1. Nym 3-Hop');
 
-      setAuditStep('step-mc3', 'busy', '[2] Multicall3 Pool');
+      setAuditStep('step-mc3', 'busy', '2. Multicall3');
       await runPoolScanOverNym();
-      setAuditStep('step-mc3', 'ok', '[2] Multicall3 Pool');
+      setAuditStep('step-mc3', 'ok', '2. Multicall3');
 
-      setAuditStep('step-guard', 'busy', '[3] 9-Vec Guard');
+      setAuditStep('step-guard', 'busy', '3. 9-Vec Guard');
       const guardOk = await runNineVectorBypassTest();
-      setAuditStep('step-guard', guardOk ? 'ok' : 'error', '[3] 9-Vec Guard');
+      setAuditStep('step-guard', guardOk ? 'ok' : 'error', '3. 9-Vec Guard');
       if (!guardOk) throw new Error('GUARD_CHECK_FAILED');
 
-      setAuditStep('step-echo', 'busy', '[4] Nym Echo');
+      setAuditStep('step-echo', 'busy', '4. Nym Echo');
       await runNymEcho();
-      setAuditStep('step-echo', 'ok', '[4] Nym Echo');
+      setAuditStep('step-echo', 'ok', '4. Nym Echo');
 
-      setAuditStep('step-zk', 'busy', '[5] Groth16 Proof');
+      setAuditStep('step-zk', 'busy', '5. Groth16');
       if (ephemeralKeys === null) enrollFreshWallet();
       selectEl('wallet-action').value = 'deposit';
       syncActionModeUi();
       await runLocalGroth16Prove();
-      setAuditStep('step-zk', 'ok', '[5] Groth16 Proof');
+      setAuditStep('step-zk', 'ok', '5. Groth16');
 
       const sec = ((performance.now() - t0) / 1000).toFixed(1);
-      setStatus(`JUDGE AUDIT PASSED in ${sec}s · 0 direct RPC/Echo leaks · Multicall3 + 9/9 Guard + Nym Echo + Groth16 BN254 verified!`, 'ok');
+      setStatus(`Judge Audit passed in ${sec}s · 0 direct leaks · Nym, Multicall3, 9/9 Guard, Echo & Groth16 verified.`, 'ok');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'AUDIT_FAILED';
       setStatus(`Judge Audit stopped (fail-closed, 0 clearnet fallback): ${msg}`, 'error');

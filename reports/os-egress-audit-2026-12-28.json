@@ -1,11 +1,11 @@
 {
   "schema": "tacit-live-cdp-egress-audit/2",
-  "completedAt": "2026-12-28T09:21:44.872Z",
+  "completedAt": "2026-12-28T10:40:30.367Z",
   "servedWithCompression": true,
   "cspHeaderMatched": true,
   "dnsPrefetchOff": true,
   "auditedWorkerTargets": 1,
-  "workerNetworkEvents": 16,
+  "workerNetworkEvents": 9,
   "sixVectorBypass": {
     "allBlocked": true,
     "vectors": {
@@ -35,13 +35,13 @@
       "chain": "0x61 (BSC97 · LIVE)",
       "root": "0x1f7fbac03728…956a6024",
       "leaves": "4 leaves · 3 txs · 2 spent",
-      "latency": "14178 ms (173036 ms cold)"
+      "latency": "11567 ms (43291 ms cold)"
     },
-    "echoRedacted": "Exit IP via Nym in 8696 ms (sha256: 0x1a0e4738eda8…)"
+    "echoRedacted": "Exit IP via Nym in 7562 ms (sha256: 0xc7ebe392ad77…)"
   },
   "egressCounters": {
     "selfHttpRequests": 11,
-    "nymBootstrapRequests": 26,
+    "nymBootstrapRequests": 14,
     "nymGatewayWssCount": 1,
     "directRpcHttpRequests": 0,
     "directEchoHttpRequests": 0,

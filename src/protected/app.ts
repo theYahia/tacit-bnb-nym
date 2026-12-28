@@ -929,6 +929,9 @@ if (localIntegrationEnabled()) {
     lifecyclePanel.hidden = false;
     llWrite({ phase: 'Qualified: chain1337, pool ' + runtimeConfig.pool + ', fromBlock ' + runtimeConfig.fromBlock + '. Enroll an identity to begin.' });
   })();
+} else {
+  const prodNotice = document.getElementById('prod-build-notice');
+  if (prodNotice instanceof HTMLElement) prodNotice.hidden = false;
 }
 button('check-enrollment').addEventListener('click', (): void => {
   element('enrollment-status').textContent = 'Enrollment blocked locally: no qualified device-only private wallet adapter, separate per-user gas signer, immutable native BSC97 runtime/artifact configuration or accepted signing replacement. No wallet provider was contacted. Do not enter a seed or private key. Balance is unknown.';

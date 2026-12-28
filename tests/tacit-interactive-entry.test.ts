@@ -70,7 +70,7 @@ test('sequence writer refreshes synthetic counters before awaiting exact file ac
 
 test('guide and static entry distinguish synthetic interaction from unavailable live execution', async (): Promise<void> => {
   const html = await readFile(new URL('../protected.html', import.meta.url), 'utf8');
-  const guide = await readFile(new URL('../USER-GUIDE.md', import.meta.url), 'utf8');
+  const guide = await readFile(new URL('../docs/LOCAL-SYNTHETIC-GUIDE.md', import.meta.url), 'utf8');
   assert.match(html, /Live execution unavailable/);
   assert.match(html, /consolidation intent BEFORE signing/);
   assert.match(html, /id="synthetic-note-count"><option value="4">/);

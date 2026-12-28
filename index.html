@@ -3,47 +3,52 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tacit × Nym | Network Privacy for BNB Chain Shielded Payouts</title>
-    <meta name="description" content="Fail-closed Nym mixnet routing for BNB Smart Chain shielded payouts: 0 direct RPC leaks under strict HTTP CSP and JS fetch/XHR guards, verified live on BSC Testnet (97).">
-    <meta name="theme-color" content="#070a08">
+    <title>Tacit × Nym — BNB Chain Network Privacy</title>
+    <meta name="description" content="Fail-closed Nym mixnet routing + verified Groth16 shielded pool on BSC Testnet (chain 97).">
+    <meta name="theme-color" content="#070a0e">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <meta property="og:title" content="Tacit × Nym — Network Privacy for BNB Chain">
-    <meta property="og:description" content="Route 100% of BNB Chain shielded-pool RPC & tx broadcast traffic through Nym mixnet with strict HTTP CSP + JS bypass prevention.">
-    <meta property="og:type" content="website">
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="Tacit × Nym — Network Privacy for BNB Chain">
-    <meta name="twitter:description" content="Fail-closed Nym mixnet routing for BNB Smart Chain (chain 97) shielded payouts.">
   </head>
   <body>
     <main>
       <header>
-        <span class="mark">TACIT × NYM</span>
-        <span class="tag">BNB TESTNET 97 · NYM MIXNET</span>
+        <span class="mark">tacit × nym</span>
+        <span class="tag">CHAIN:97 · NYM MIXNET</span>
       </header>
-      <section>
-        <p class="eyebrow">NYM NETWORK PRIVACY TRACK · BNB PRIVACY HACKATHON</p>
-        <h1>Private route.<br>Verifiable result.</h1>
-        <p class="intro">ZK privacy pools still leak your IP and timing to the RPC provider unless network traffic travels through a mixnet. Tacit × Nym routes 100% of BNB Chain RPC and signed broadcasts through Nym mixnet under fail-closed HTTP CSP &amp; JS guards.</p>
-        <div class="hero-cta-row">
-          <a class="cta-link" href="/bsc97.html">Open Live BSC97 + Nym Pool Client <span>→</span></a>
-          <button id="run">Run Direct vs Nym preflight <span>↗</span></button>
+      <section class="hero-band">
+        <div class="hero-copy">
+          <pre class="ascii-logo" aria-hidden="true">┌─────────────────────────────────────────┐
+│ ▀█▀ ▄▀█ █▀▀ █ ▀█▀   ×   █▄ █ █▄█ █▀▄▀█  │
+│  █  █▀█ █▄▄ █  █        █ ▀█  █  █ ▀ █  │
+└─ CHAIN:97 · GROTH16 · NYM 3-HOP MIXNET ─┘</pre>
+          <h1>Private route. Shielded state.</h1>
+          <p class="intro">BSC Testnet RPC reads + Groth16 shielded broadcasts over Nym mixnet. 6-vector guard + strict HTTP CSP.</p>
+          <div class="hero-cta-row">
+            <a class="cta-link" href="/bsc97.html">▶ Open BSC97 Console</a>
+            <button id="run">Run Preflight</button>
+          </div>
+          <p id="status" role="status">Baseline diagnostic only. Zero-leak client: /bsc97.html.</p>
         </div>
-        <p id="status" role="status">Not run. Direct baseline on this diagnostic page is explicit; protected client runs on /bsc97.html.</p>
+        <div class="hero-ascii" id="hero-ascii" role="img" aria-label="Animated ASCII Sphinx packet waves traversing Nym 3-hop mixnet to BSC Testnet 0x61"></div>
       </section>
       <div class="grid">
         <article>
-          <p class="eyebrow">01 / LIVE BSC TESTNET 97 · 0 DIRECT RPC</p>
-          <h2>Live Shielded Pool over Nym</h2>
-          <p><a href="/bsc97.html">Launch /bsc97.html →</a> Inspect our verified <code>TacitEvmPool</code> on BSC Testnet via Nym, audit outbound browser traffic live, test bypass guards, generate a browser Groth16 proof, and optionally broadcast a real BSC97 tx through Nym.</p>
+          <h2>Live Pool</h2>
+          <p>BSC97 TacitEvmPool over Nym, 6-vector guard, browser Groth16 prover.</p>
+          <a href="/bsc97.html">/bsc97.html</a>
         </article>
         <article>
-          <p class="eyebrow">02 / DEFENSE-IN-DEPTH CONTROLS</p>
-          <h2>Local Wallet &amp; CSP Control</h2>
-          <p>Review the <a href="/protected.html">fail-closed protected wallet desk</a> (full Deposit → Private Send → Withdraw lifecycle on local Anvil) or verify pure HTTP CSP blocking without JS guard on <a href="/bypass-control.html">/bypass-control.html</a>.</p>
+          <h2>CSP Control</h2>
+          <p>JS guard omitted. Proves HTTP CSP alone blocks clearnet RPC.</p>
+          <a href="/bypass-control.html">/bypass-control.html</a>
+        </article>
+        <article>
+          <h2>Anvil Sandbox</h2>
+          <p>Local chain1337 Deposit, Private Send, Consolidation, and Exit.</p>
+          <a href="/protected.html">/protected.html</a>
         </article>
       </div>
       <pre id="result" hidden></pre>
-      <footer>Clearnet exceptions: static origin delivery, <code>https://validator.nymtech.net</code> topology, and encrypted <code>wss:</code> gateway carrier. Testnet 97 prototype — no mainnet funds or absolute-anonymity claim.</footer>
+      <footer>CHAIN 97 TESTNET · DEMO ZKEY · CLEARNET: <code>'self'</code> · <code>validator.nymtech.net</code> · <code>wss:</code></footer>
     </main>
     <script type="module" src="/src/app.ts"></script>
   </body>

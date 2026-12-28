@@ -4,168 +4,260 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
-  <title>Tacit × Nym | Live BSC Testnet (97) via Nym Mixnet</title>
-  <meta name="description" content="Fail-closed Nym mixnet network privacy for a live Groth16 shielded payout pool on BNB Smart Chain Testnet (chain 97): 0 direct RPC leaks under strict HTTP CSP and JS guards.">
-  <meta name="theme-color" content="#070a08">
+  <title>Tacit × Nym — BSC97 Console</title>
+  <meta name="description" content="Fail-closed Nym mixnet routing + Sourcify-verified Groth16 shielded pool on BSC Testnet (97).">
+  <meta name="theme-color" content="#070a0e">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
 <body>
-  <main class="live-shell">
-    <header class="site-header">
-      <span class="mark">tacit × nym <small>chain 97</small></span>
-      <nav class="site-nav" aria-label="Primary">
-        <a href="/">Transport Lab</a>
-        <a href="/bsc97.html" aria-current="page">Live BSC97 Pool</a>
-        <a href="/protected.html">Local Wallet Desk</a>
-        <a href="/bypass-control.html">CSP Control</a>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a class="brand" href="/">tacit × nym</a>
+        <span class="chain-pill">CHAIN:97</span>
+      </div>
+      <nav class="nav" aria-label="Primary">
+        <a href="/bsc97.html" aria-current="page">Live Pool</a>
+        <a href="/bypass-control.html">CSP</a>
+        <a href="/">Preflight</a>
+        <a href="/protected.html">Sandbox</a>
       </nav>
-      <span class="tag">0 DIRECT RPC · LIVE</span>
+      <div class="topbar-right">
+        <span class="status-pill status-pill-live" id="header-tunnel-tag">0 Leaks</span>
+        <a class="ext-link" href="https://testnet.bscscan.com/address/0x1ec65568986f5379a4e9f41696fda1849e4cbaf3#code" target="_blank" rel="noopener noreferrer">Pool</a>
+        <a class="ext-link" href="https://repo.sourcify.dev/97/0x1ec65568986F5379a4e9F41696fdA1849E4CBaF3" target="_blank" rel="noopener noreferrer">Sourcify</a>
+      </div>
     </header>
 
-    <section class="hero">
-      <div class="hero-banner">
-        <span class="banner-mark">NYM MIXNET × BNB CHAIN</span>
-        <span class="banner-label">NETWORK METADATA PRIVACY FOR SHIELDED PAYOUTS</span>
-        <span class="banner-sep"></span>
-        <span class="banner-chip">chainId 97 (0x61)</span>
-        <span class="banner-chip banner-chip-alt">0 direct RPC leaks</span>
-      </div>
-      <p class="eyebrow">BNB PRIVACY HACKATHON · NYM NETWORK PRIVACY TRACK</p>
-      <h1>Zero direct RPC.<br><em>Verified on BSC97.</em></h1>
-      <p class="intro">ZK privacy pools still leak your IP and timing to the RPC provider unless network traffic travels through a mixnet. Every BNB JSON-RPC read and signed broadcast here routes exclusively through <code>@nymproject/mix-fetch</code> under non-bypassable HTTP CSP and JS guards.</p>
-      <div class="hero-links">
-        <a class="cta-secondary" href="https://testnet.bscscan.com/address/0x1ec65568986f5379a4e9f41696fda1849e4cbaf3#code" target="_blank" rel="noopener noreferrer">TacitEvmPool (Verified) ↗</a>
-        <a class="cta-secondary" href="https://testnet.bscscan.com/address/0x8961390716dcac383e7a2fe5fa7565bd5967effa#code" target="_blank" rel="noopener noreferrer">TransactVerifier (Verified) ↗</a>
-        <a class="cta-secondary" href="https://repo.sourcify.dev/97/0x1ec65568986F5379a4e9F41696fdA1849E4CBaF3" target="_blank" rel="noopener noreferrer">Sourcify Match ↗</a>
-      </div>
-    </section>
-
-    <p id="live-status" class="status-bar" role="status" aria-live="polite">Direct fetch/XHR guard active. Nym SDK loads lazily on demand — click "Connect Nym &amp; Scan Live Pool" to inspect BSC Testnet exclusively via Nym mixnet.</p>
-
-    <section class="card-grid" aria-label="Interactive live verification">
-      <article class="card">
-        <span class="step-num">01</span>
-        <h2>Live BSC97 Pool via Nym</h2>
-        <p class="muted">Lazily loads <code>@nymproject/mix-fetch</code> (cover traffic + Poisson timing ON) and scans the deployed pool's canonical <code>head()</code> and <code>Transact</code> logs with zero direct RPC calls.</p>
-        <button type="button" id="btn-scan-pool">Connect Nym &amp; Scan Live Pool</button>
-        <p id="scan-feedback" class="card-feedback" role="status" aria-live="polite"></p>
-        <dl class="metrics" id="pool-metrics">
-          <dt>Chain ID (via Nym)</dt><dd id="m-chain">Not queried</dd>
-          <dt>Merkle root</dt><dd id="m-root">Not queried</dd>
-          <dt>Leaves / Transact events</dt><dd id="m-leaves">Not queried</dd>
-          <dt>Pool tBNB balance</dt><dd id="m-pool-bal">Not queried</dd>
-          <dt>Exit recipient tBNB</dt><dd id="m-exit-bal">Not queried</dd>
-          <dt>Nym scan latency</dt><dd id="m-latency">—</dd>
-        </dl>
-      </article>
-
-      <article class="card">
-        <span class="step-num">02</span>
-        <h2>Live Bypass Prevention Proof</h2>
-        <p class="muted">Attempts direct clearnet <code>fetch()</code> to BSC RPC and direct <code>XMLHttpRequest</code> to the echo host. Both must fail closed (<code>DIRECT_TRANSPORT_BLOCKED</code>) with 0 direct network packets.</p>
-        <button type="button" id="btn-bypass-check">Test Bypass Guard Live</button>
-        <p id="bypass-feedback" class="card-feedback" role="status" aria-live="polite"></p>
-        <dl class="metrics">
-          <dt>Direct fetch(BSC97 RPC)</dt><dd id="m-guard-fetch">Not tested</dd>
-          <dt>Direct XHR(Echo host)</dt><dd id="m-guard-xhr">Not tested</dd>
-          <dt>HTTP CSP policy</dt><dd><code>connect-src 'self' https://validator.nymtech.net wss:</code></dd>
-          <dt>Nym echo via mixnet</dt><dd id="m-nym-echo">Connect Nym first</dd>
-        </dl>
-        <button type="button" class="btn-secondary" id="btn-nym-echo" disabled>Check Nym Echo (Redacted)</button>
-      </article>
-
-      <article class="card">
-        <span class="step-num">03</span>
-        <h2>Groth16 Prover &amp; Nym Broadcast</h2>
-        <p class="muted">Enrolls an ephemeral <code>bp1…</code> identity in device memory, generates + verifies a real Groth16 BN254 deposit proof against live BSC97 leaves, and can optionally broadcast it to chain 97 via Nym.</p>
-        <div class="btn-row">
-          <button type="button" class="btn-secondary" id="btn-enroll">Open ephemeral bp1 wallet</button>
-          <button type="button" id="btn-prove" disabled>Prove against live BSC97 root</button>
+    <main class="shell">
+      <section class="command-bar" aria-label="Nym mixnet connection">
+        <div class="command-title">
+          <h1>BSC97 Mixnet Pool</h1>
         </div>
-        <p id="prove-feedback" class="card-feedback" role="status" aria-live="polite"></p>
-        <dl class="metrics">
-          <dt>Ephemeral bp1 identity</dt><dd id="m-bp1">Not enrolled</dd>
-          <dt>Proof verification</dt><dd id="m-proof">Not run</dd>
-          <dt>Calldata size / prove time</dt><dd id="m-prove-ms">—</dd>
-        </dl>
-        <details class="tx-drawer" id="broadcast-drawer">
-          <summary>Optional: Broadcast 0.001 tBNB Deposit via Nym</summary>
-          <p class="muted small-note">MetaMask &amp; browser extensions are intentionally excluded because extensions contact their own clearnet RPC directly. Paste a <strong>disposable BSC Testnet (chain 97) key</strong> with ≥0.002 tBNB to sign offline (EIP-155) and broadcast <code>eth_sendRawTransaction</code> exclusively via Nym. Key is cleared immediately after signing.</p>
-          <label class="tx-label" for="bsc97-privkey">Disposable BSC97 test private key (0x… 64 hex)</label>
-          <input id="bsc97-privkey" class="tx-input" type="password" autocomplete="off" spellcheck="false" placeholder="0x… (testnet disposable key only)" maxlength="66">
-          <button type="button" class="btn-secondary" id="btn-broadcast" disabled>Sign Offline &amp; Broadcast via Nym</button>
-          <p id="broadcast-feedback" class="card-feedback" role="status" aria-live="polite"></p>
-          <p id="broadcast-tx-link" class="tx-link" hidden></p>
-        </details>
-      </article>
-    </section>
-
-    <section class="panel" aria-labelledby="auditor-title">
-      <div class="panel-head">
-        <div>
-          <p class="eyebrow">REAL-TIME BROWSER PERFORMANCE OBSERVER</p>
-          <h2 id="auditor-title">Live Outbound Browser Traffic Auditor</h2>
+        <div class="command-controls">
+          <select id="rpc-select" class="field field-select" aria-label="BSC97 RPC endpoint via Nym">
+            <option value="https://bsc-testnet-rpc.publicnode.com">PublicNode (Nym)</option>
+            <option value="https://data-seed-prebsc-1-s1.bnbchain.org:8545">BNB Dataseed (Nym)</option>
+          </select>
+          <button type="button" id="btn-scan-pool" class="btn-primary">Connect Nym &amp; Scan</button>
+          <button type="button" id="btn-reset-tunnel" class="btn-ghost" disabled>Disconnect</button>
         </div>
-        <span class="chip" id="audit-badge">0 direct RPC / echo leaks</span>
-      </div>
-      <div class="audit-grid">
-        <div class="audit-stat"><span class="audit-label">Same-origin static ('self')</span><strong id="aud-self">0</strong></div>
-        <div class="audit-stat"><span class="audit-label">Nym topology (validator.nymtech.net)</span><strong id="aud-nym">0</strong></div>
-        <div class="audit-stat audit-zero"><span class="audit-label">Direct BSC97 RPC (publicnode.com)</span><strong id="aud-rpc">0</strong></div>
-        <div class="audit-stat audit-zero"><span class="audit-label">Direct Echo (api64.ipify.org)</span><strong id="aud-echo">0</strong></div>
-      </div>
-      <p class="muted note">Observed via browser <code>PerformanceObserver('resource')</code>. Encrypted Nym gateway <code>wss:</code> frames carry all JSON-RPC and echo payloads; open DevTools → Network to confirm independently.</p>
-    </section>
+      </section>
 
-    <section class="panel" aria-labelledby="tx-title">
-      <div class="panel-head">
-        <div>
-          <p class="eyebrow">ON-CHAIN PROOF · BSC TESTNET (CHAIN 97)</p>
-          <h2 id="tx-title">Verified E2E Lifecycle (Broadcast 100% via Nym Mixnet)</h2>
+      <section class="route-strip" id="route-viz" data-active="idle" data-blocked="idle" aria-label="Live ASCII network topology and egress counters">
+        <div class="ascii-stage" id="mixnet-ascii" role="img" aria-label="Live ASCII network topology: Browser through 6-vector guard and Nym 3-hop mixnet to BSC Testnet TacitEvmPool with clearnet blocked"></div>
+        <div class="kpi-bar">
+          <div class="kpi-strip" aria-label="Live egress counters">
+            <div class="kpi"><span>Self</span><strong id="aud-self">0</strong></div>
+            <div class="kpi"><span>Boot</span><strong id="aud-nym">0</strong></div>
+            <div class="kpi kpi-accent"><span>Nym</span><strong id="aud-wss">0</strong></div>
+            <div class="kpi kpi-zero"><span>Direct RPC</span><strong id="aud-rpc">0</strong></div>
+            <div class="kpi kpi-zero"><span>Direct Echo</span><strong id="aud-echo">0</strong></div>
+            <div class="kpi kpi-zero"><span>Ext</span><strong id="aud-other">0</strong></div>
+          </div>
         </div>
-        <span class="chip">0 direct RPC attempts</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Step</th><th>Amount / Detail</th><th>Block</th><th>Gas</th><th>BscScan Testnet</th></tr>
-          </thead>
-          <tbody id="tx-table">
-            <tr><td>1. Deploy TransactVerifier</td><td>Groth16 BN254 Verifier (Sourcify verified)</td><td>150966497</td><td>645,550</td><td><a href="https://testnet.bscscan.com/tx/0xe7283a60923e2ecafd28479b1f29843dfa0055cbd53de241b02385395b6e5e42" target="_blank" rel="noopener noreferrer">0xe7283a60…5e42 ↗</a></td></tr>
-            <tr><td>2. Deploy TacitEvmPool</td><td>Native tBNB shielded pool (Sourcify verified)</td><td>150966513</td><td>823,241</td><td><a href="https://testnet.bscscan.com/tx/0xddb2caf78211a9d740e476040bd4151616f2ec0ca44fb1681b2b28678b3c0f0b" target="_blank" rel="noopener noreferrer">0xddb2caf7…0f0b ↗</a></td></tr>
-            <tr><td>3. Alice Deposit</td><td>+0.001 tBNB → shielded note</td><td>150966722</td><td>327,399</td><td><a href="https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f" target="_blank" rel="noopener noreferrer">0x4d3e8c4e…460f ↗</a></td></tr>
-            <tr><td>4. Alice → Bob Private Send</td><td>0.0003 tBNB + 0.0007 change (0 msg.value)</td><td>150966757</td><td>352,432</td><td><a href="https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe" target="_blank" rel="noopener noreferrer">0x14858f98…21fe ↗</a></td></tr>
-            <tr><td>5. Bob Public Exit</td><td>0.0003 tBNB → fresh <code>0x1eb6…9fd4</code></td><td>150966811</td><td>358,075</td><td><a href="https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139" target="_blank" rel="noopener noreferrer">0x3fbaeb50…0139 ↗</a></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+        <span id="viz-wire-label" class="sr-only">Sphinx WSS</span>
+        <span id="viz-rpc-host" class="sr-only">bsc-testnet-rpc.publicnode.com</span>
+        <span id="audit-badge" class="sr-only">0 direct RPC / echo / unknown leaks</span>
+        <span id="viz-shield-label" class="sr-only">Direct clearnet blocked</span>
+      </section>
 
-    <section class="panel" aria-labelledby="bench-title">
-      <div class="panel-head">
-        <div>
-          <p class="eyebrow">NYM ROUTING REPORT · LIVE MEASUREMENTS</p>
-          <h2 id="bench-title">3 Real BNB Application Flows (Direct vs Nym Mixnet)</h2>
+      <div class="notice-row">
+        <p id="live-status" class="status-line" role="status" aria-live="polite">Guard armed (6 vectors · 0 direct RPC).</p>
+        <div class="progress-track" id="scan-progress-wrap" hidden><div class="progress-fill" id="scan-progress-bar"></div></div>
+      </div>
+
+      <div class="workbench">
+        <div class="col-main">
+          <section class="panel" aria-labelledby="state-heading">
+            <div class="panel-bar">
+              <h2 id="state-heading">Pool &amp; Telemetry</h2>
+              <span id="scan-feedback" class="inline-feedback" role="status" aria-live="polite"></span>
+            </div>
+            <dl class="kv-grid">
+              <div><dt>Chain</dt><dd id="m-chain">-</dd></div>
+              <div><dt>Root</dt><dd id="m-root">-</dd></div>
+              <div><dt>Tree</dt><dd id="m-leaves">-</dd></div>
+              <div><dt>Pool</dt><dd id="m-pool-bal">-</dd></div>
+              <div><dt>Exit</dt><dd id="m-exit-bal">-</dd></div>
+              <div><dt>RTT</dt><dd id="m-latency">-</dd></div>
+            </dl>
+            <div class="table-box">
+              <table>
+                <thead>
+                  <tr><th>#</th><th>Method</th><th>Target</th><th>Route</th><th>ms</th><th>Status</th></tr>
+                </thead>
+                <tbody id="rpc-telemetry-body">
+                  <tr><td colspan="6" class="empty-cell">Awaiting Nym RPC</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel panel-tabbed" aria-label="Security guard, benchmarks, transactions, and SDK">
+            <div class="panel-bar">
+              <div class="tabs" role="tablist">
+                <button type="button" class="tab" role="tab" id="tab-btn-guard" aria-selected="true" aria-controls="tab-guard">Guard (6)</button>
+                <button type="button" class="tab" role="tab" id="tab-btn-bench" aria-selected="false" aria-controls="tab-bench">Bench (66)</button>
+                <button type="button" class="tab" role="tab" id="tab-btn-txs" aria-selected="false" aria-controls="tab-txs">Txs (5)</button>
+                <button type="button" class="tab" role="tab" id="tab-btn-sdk" aria-selected="false" aria-controls="tab-sdk">SDK / Agent</button>
+              </div>
+            </div>
+
+            <div id="tab-guard" role="tabpanel" aria-labelledby="tab-btn-guard">
+              <div class="subbar">
+                <div class="btn-group">
+                  <button type="button" id="btn-bypass-check" class="btn-secondary btn-sm">Test 6 Vectors</button>
+                  <button type="button" id="btn-nym-echo" class="btn-ghost btn-sm" disabled>Nym Echo</button>
+                </div>
+                <span id="bypass-feedback" class="inline-feedback" role="status" aria-live="polite"></span>
+              </div>
+              <div class="vector-grid" id="vector-list">
+                <div class="vec"><span>fetch</span><strong id="m-guard-fetch">Pending</strong></div>
+                <div class="vec"><span>XHR</span><strong id="m-guard-xhr">Pending</strong></div>
+                <div class="vec"><span>sendBeacon</span><strong id="m-guard-beacon">Pending</strong></div>
+                <div class="vec"><span>EventSource</span><strong id="m-guard-sse">Pending</strong></div>
+                <div class="vec"><span>WS RPC</span><strong id="m-guard-ws">Pending</strong></div>
+                <div class="vec"><span>WebRTC</span><strong id="m-guard-webrtc">Pending</strong></div>
+              </div>
+              <div class="meta-strip">
+                <span><strong>CSP</strong> <code>'self' validator.nymtech.net wss:</code></span>
+                <span><strong>Echo</strong> <code id="m-nym-echo">Connect Nym first</code></span>
+              </div>
+            </div>
+
+            <div id="tab-bench" role="tabpanel" aria-labelledby="tab-btn-bench" hidden>
+              <div class="subbar">
+                <span class="subbar-meta" id="bench-meta">Loading…</span>
+                <div class="btn-group">
+                  <span id="live-3flow-feedback" class="inline-feedback" role="status" aria-live="polite"></span>
+                  <button type="button" id="btn-live-3flow" class="btn-secondary btn-sm" disabled>Run 1× Live</button>
+                </div>
+              </div>
+              <div class="table-box">
+                <table>
+                  <thead>
+                    <tr><th>Flow</th><th>Calls</th><th>Direct (ms)</th><th>Nym (ms)</th><th>Live</th><th>Leaks</th></tr>
+                  </thead>
+                  <tbody id="bench-table">
+                    <tr><td colspan="6" class="empty-cell">Loading…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="tab-txs" role="tabpanel" aria-labelledby="tab-btn-txs" hidden>
+              <div class="subbar">
+                <span class="subbar-meta">100% Nym broadcast · 0 direct RPC · 0.000254 tBNB gas</span>
+              </div>
+              <div class="table-box">
+                <table>
+                  <thead>
+                    <tr><th>Step</th><th>Detail</th><th>Block</th><th>Gas</th><th>Tx</th></tr>
+                  </thead>
+                  <tbody id="tx-table">
+                    <tr><td>Deploy Verifier</td><td>Groth16 BN254 · #63939985</td><td>150966497</td><td>645,550</td><td><a href="https://testnet.bscscan.com/tx/0xe7283a60923e2ecafd28479b1f29843dfa0055cbd53de241b02385395b6e5e42" target="_blank" rel="noopener noreferrer">0xe728…5e42</a></td></tr>
+                    <tr><td>Deploy Pool</td><td>TacitEvmPool · #63939986</td><td>150966513</td><td>823,241</td><td><a href="https://testnet.bscscan.com/tx/0xddb2caf78211a9d740e476040bd4151616f2ec0ca44fb1681b2b28678b3c0f0b" target="_blank" rel="noopener noreferrer">0xddb2…0f0b</a></td></tr>
+                    <tr><td>Deposit</td><td>+0.001 tBNB → note</td><td>150966722</td><td>327,399</td><td><a href="https://testnet.bscscan.com/tx/0x4d3e8c4ec177baae42f805869021d42eb20b3f27bc04d8e939c99983964f460f" target="_blank" rel="noopener noreferrer">0x4d3e…460f</a></td></tr>
+                    <tr><td>Private Send</td><td>0.0003 + 0.0007 change</td><td>150966757</td><td>352,432</td><td><a href="https://testnet.bscscan.com/tx/0x14858f98d008fefd29c0d2b29c7cf512bd3d60e86d91609b44fd14952e2721fe" target="_blank" rel="noopener noreferrer">0x1485…21fe</a></td></tr>
+                    <tr><td>Public Exit</td><td>0.0003 tBNB → 0x1eb6…9fd4</td><td>150966811</td><td>358,075</td><td><a href="https://testnet.bscscan.com/tx/0x3fbaeb50b68fb1a5f661aadb3920b7da3fc5053dc7326b7af51ed1597c430139" target="_blank" rel="noopener noreferrer">0x3fba…0139</a></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="tab-sdk" role="tabpanel" aria-labelledby="tab-btn-sdk" hidden>
+              <div class="sdk-stack">
+                <div>
+                  <div class="subbar"><span class="subbar-meta">EIP-1193 · <code>src/sdk/nym-bnb-provider.ts</code></span></div>
+                  <pre class="code-snippet">import { createNymBnbProvider } from './src/sdk/nym-bnb-provider';
+const provider = createNymBnbProvider(); // chain 0x61 · dual RPC via Nym
+const chainId = await provider.request({ method: 'eth_chainId' });</pre>
+                </div>
+                <div>
+                  <div class="subbar"><span class="subbar-meta">Agent &amp; Audits</span></div>
+                  <pre class="code-snippet">npm run agent:demo     # live BSC97 via Nym + Groth16 + 0 Node sockets
+npm run audit:egress   # CDP + Node zero-leak audit
+npm run contracts:test # Foundry tBNB + BEP-20 + fuzz</pre>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
-        <span class="chip" id="bench-meta">Measured on chain 97</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Flow</th><th>RPC Calls</th><th>Direct median / p95</th><th>Nym median / p95</th><th>Direct leaks under CSP</th></tr>
-          </thead>
-          <tbody id="bench-table">
-            <tr><td colspan="5" class="muted">Populating verified live benchmark summary…</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="muted note">Clearnet exceptions: static app origin delivery, <code>https://validator.nymtech.net</code> Nym topology bootstrap, and encrypted <code>wss:</code> Nym gateway carrier. All BNB JSON-RPC and echo traffic travels exclusively inside the Nym mixnet with cover traffic &amp; Poisson timing enabled.</p>
-    </section>
 
-    <footer>
-      Honest scope: Testnet prototype (chain 97) with untrusted-setup demo zkey. Nym hides browser IP &amp; RPC metadata from the RPC provider and Tacit breaks the direct deposit-to-exit link, while public on-chain amounts, timing correlations, and small testnet anonymity sets remain observable. No mainnet funds.
+        <aside class="col-wallet">
+          <section class="panel wallet-panel" aria-labelledby="wallet-heading">
+            <div class="panel-bar">
+              <h2 id="wallet-heading">Wallet</h2>
+              <span class="balance-badge" id="m-priv-bal">0.000000 tBNB</span>
+            </div>
+
+            <div class="wallet-id-box">
+              <span class="field-caption">bp1 Identity</span>
+              <code class="bp1-value" id="m-bp1">Not enrolled</code>
+            </div>
+
+            <div class="btn-row-2">
+              <button type="button" id="btn-enroll" class="btn-secondary">Open Wallet</button>
+              <button type="button" id="btn-rescan-bal" class="btn-ghost" disabled>Rescan</button>
+            </div>
+
+            <details class="drawer" id="envelope-drawer">
+              <summary>Backup / Restore</summary>
+              <div class="drawer-body">
+                <input id="env-passphrase" class="field" type="password" autocomplete="off" placeholder="Passphrase (≥8 chars)" aria-label="Envelope passphrase">
+                <div class="btn-row-2">
+                  <button type="button" id="btn-env-export" class="btn-ghost" disabled>Export</button>
+                  <button type="button" id="btn-env-import" class="btn-ghost">Restore</button>
+                </div>
+                <textarea id="env-json" class="field field-area" rows="2" autocomplete="off" spellcheck="false" placeholder='{"v":1,"kdf":"pbkdf2",...}' aria-label="Encrypted identity JSON"></textarea>
+                <p id="env-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
+              </div>
+            </details>
+
+            <div class="divider"></div>
+
+            <label class="field-caption" for="wallet-action">Groth16 Proof</label>
+            <select id="wallet-action" class="field field-select">
+              <option value="deposit">Deposit (0.001 tBNB)</option>
+              <option value="payment">Private Send (bp1 → bp1)</option>
+              <option value="exit">Public Exit (bp1 → 0x)</option>
+            </select>
+
+            <div id="action-extra-fields" class="extra-fields" hidden>
+              <label class="field-caption" for="action-recipient" id="action-recipient-label">Recipient</label>
+              <input id="action-recipient" class="field" type="text" autocomplete="off" spellcheck="false" placeholder="bp1… or 0x…">
+              <label class="field-caption" for="action-amount">Amount (tBNB)</label>
+              <input id="action-amount" class="field" type="text" inputmode="decimal" autocomplete="off" value="0.0003" maxlength="32">
+            </div>
+
+            <button type="button" id="btn-prove" class="btn-primary btn-full" disabled>Prove Locally</button>
+            <div class="progress-track" id="prove-progress-wrap" hidden><div class="progress-fill" id="prove-progress-bar"></div></div>
+            <p id="prove-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
+
+            <dl class="wallet-meta">
+              <div><dt>Proof</dt><dd id="m-proof">Not run</dd></div>
+              <div><dt>Calldata</dt><dd id="m-prove-ms">-</dd></div>
+            </dl>
+
+            <details class="drawer" id="broadcast-drawer">
+              <summary>Broadcast (Nym)</summary>
+              <div class="drawer-body">
+                <input id="bsc97-privkey" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="0x… disposable key" maxlength="66" aria-label="Disposable BSC97 test private key">
+                <button type="button" id="btn-broadcast" class="btn-secondary btn-full" disabled>Sign &amp; Broadcast</button>
+                <p id="broadcast-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
+                <p id="broadcast-tx-link" class="tx-link" hidden></p>
+              </div>
+            </details>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="foot">
+      CHAIN 97 TESTNET · DEMO ZKEY · CLEARNET: <code>'self'</code> · <code>validator.nymtech.net</code> · <code>wss:</code>
     </footer>
-  </main>
+  </div>
   <script type="module" src="/src/bsc97/app.ts"></script>
 </body>
 </html>

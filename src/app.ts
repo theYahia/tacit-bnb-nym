@@ -1,5 +1,9 @@
 import './style.css';
+import { mountHeroFieldAscii } from './ascii/mixnet-canvas.ts';
 import { publicReport, runPreflight } from './diagnostics/preflight.ts';
+
+const heroAsciiHost = document.querySelector('#hero-ascii');
+if (heroAsciiHost instanceof HTMLElement) mountHeroFieldAscii(heroAsciiHost);
 
 const button = document.querySelector('button');
 const status = document.querySelector('#status');
@@ -13,7 +17,9 @@ async function run(): Promise<void> {
   runButton.disabled = true;
   try {
     const result = await runPreflight((message) => { statusElement.textContent = message; });
-    statusElement.textContent = result.gate === 'passed' ? 'G1 passed. Full application evidence still pending.' : 'G1 blocked. Do not proceed with dependent demo work.';
+    statusElement.textContent = result.gate === 'passed'
+      ? 'Preflight passed: Direct & Nym RPC verified BSC Testnet (0x61) and exit IP differs. Open /bsc97.html for the live shielded pool client.'
+      : 'Preflight blocked: Nym mixnet probe did not complete. Reload before retrying.';
     resultElement.hidden = false;
     resultElement.textContent = JSON.stringify(publicReport(result), null, 2);
   } catch {

@@ -84,7 +84,7 @@ export async function runPreflight(onStatus: (status: string) => void = () => {}
   }
   const gate = probes.length === 4 && probes.every((entry) => entry.status === 'passed') ? 'passed' : 'blocked';
   return { schema: 1, evidence: 'live-browser', startedUtc, sdk: '3.1.2', coverTraffic: true, poissonTraffic: true, probes, tunnel, gate,
-    limitation: 'Read-only viability only. Direct baseline is intentional. No pool, transactions, bypass proof, exit-IP correlation or three-flow latency evidence yet.' };
+    limitation: 'Read-only transport preflight on the diagnostic landing page. Protected pool, bypass controls, and 3-flow benchmarks run on /bsc97.html and /bypass-control.html.' };
 }
 
 export function publicReport(result: Preflight): unknown {
@@ -94,7 +94,7 @@ export function publicReport(result: Preflight): unknown {
     ...result,
     tunnel: { details: 'Private SDK log; tunnel readiness is not independent routing proof' },
     probes: result.probes.map((p) => ({ route: p.route, target: p.target, utc: p.utc, elapsedMs: p.elapsedMs, status: p.status,
-      ...(p.status === 'passed' ? { value: p.target === 'echo' ? '[redacted]' : p.value } : { error: 'Probe failed; details retained outside OneDrive' }) })),
+      ...(p.status === 'passed' ? { value: p.target === 'echo' ? '[redacted]' : p.value } : { error: 'Probe failed; private diagnostics retained locally outside repository' }) })),
     echoIpsDiffer: direct?.status === 'passed' && mixnet?.status === 'passed' ? direct.value !== mixnet.value : null,
   };
 }

@@ -41,6 +41,9 @@ body:has(.payout-desk) {
 .payout-desk .intro, .payout-desk footer, .payout-desk article p:last-child { color: var(--muted); }
 .payout-desk a { color: #d9f2b4; text-underline-offset: 4px; text-decoration-color: rgba(201, 239, 101, 0.35); }
 .payout-desk a:hover { color: var(--ink); }
+.payout-desk a.cta-link { color: var(--accent-ink); text-decoration: none; }
+.payout-desk a.cta-link:hover { color: var(--accent-ink); }
+.payout-desk a.cta-secondary { color: var(--ink); text-decoration: none; }
 
 /* ---------------- header ---------------- */
 .site-header {

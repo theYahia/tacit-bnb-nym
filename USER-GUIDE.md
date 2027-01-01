@@ -31,7 +31,7 @@ Open **`http://127.0.0.1:4180/`** (or `/bsc97.html` — identical flagship dark-
 
 1. **Mode 1 — `Wallet` (Effortless Shielded Wallet, 0 tBNB required to prove):**
    - Toggle between **`tBNB`** (`0x1ec65568…baf3`) and **`tUSD BEP-20`** (`0x4486e029…1f84`) in the slim privacy bar.
-   - Open a local `bp1…` stealth wallet, copy your private address or generate a shareable `tacit://pay` invoice URI, export/restore an encrypted PBKDF2 + AES-GCM backup envelope, switch **`Deposit` / `Private Send` / `Gasless Exit`** (with automatic `tacit://pay` URI paste parsing), and click **`Generate Groth16 Proof`** (runs in isolated worker with 0 tBNB).
+   - Click **`Generate Groth16 Proof`** directly (auto-creates an ephemeral `bp1…` stealth key in memory, 0 tBNB required), or manage/rotate keys, generate shareable `tacit://pay` invoice URIs, export/restore encrypted PBKDF2 + AES-GCM backups, and switch **`Deposit` / `Private Send` / `Gasless Exit`**.
 2. **Mode 2 — `Agent P2P` (Anonymous Agent-to-Agent Private Payments, 0 tBNB required):**
    - Click **`Run Full A2A Settlement`** (or step through `1. Issue Invoice` → `2. Pay Privately (Groth16)` → `3. Verify & Unlock`): Agent B issues a `0x`-free `tacit://pay` stealth invoice for `5 tUSD`, Agent A generates a real client-side Groth16 BN254 `bp1 → bp1` spend proof + `tacit-receipt/1` receipt, and Agent B verifies the receipt via both stateless `verifyPayment()` and view-key `openNote()` to flip its resource gate from `HTTP 402` → **`HTTP 200 · PAID · UNLOCKED`**!
 3. **Mode 3 — `Security Audit` & Zero-tBNB 1-Click 60-Second Judge Audit:**

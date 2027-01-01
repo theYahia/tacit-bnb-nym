@@ -214,11 +214,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 10px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  margin-bottom: 20px;
+  padding: 2px 0 14px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  margin-bottom: 22px;
 }
 
 .ribbon-left {
@@ -636,11 +637,10 @@
 }
 
 .action-helper {
-  margin: 0 0 14px;
-  padding: 11px 13px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  margin: 0 0 16px;
+  padding: 0;
+  background: transparent;
+  border: 0;
   font-size: 13px;
   color: var(--muted);
   line-height: 1.5;
@@ -846,36 +846,45 @@
   border: 1px solid var(--border-strong);
 }
 
-.bridge-list {
+.bridge-pills {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.dev-drawer {
   padding: 0;
+  overflow: hidden;
+}
+
+.dev-drawer-summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-dim);
   list-style: none;
 }
 
-.bridge-list li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-}
-
-.bridge-list li:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.bridge-list strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.bridge-list span {
+.dev-drawer-summary::-webkit-details-marker { display: none; }
+.dev-drawer-summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 15px;
   color: var(--muted);
+}
+.dev-drawer[open] .dev-drawer-summary::after { content: "−"; color: var(--accent); }
+.dev-drawer-summary:hover { color: var(--ink); }
+
+.dev-drawer-body {
+  padding: 0 22px 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
 }
 
 .gate-banner {
@@ -1387,7 +1396,7 @@ td a:hover { text-decoration: underline; text-underline-offset: 2px; }
   .panel { padding: 18px 16px; }
   .panel-bar { flex-wrap: wrap; }
   .tabs { flex-wrap: wrap; overflow-x: visible; }
-  .privacy-ribbon { padding: 12px 14px; }
+  .privacy-ribbon { padding: 0 0 12px; }
   .ribbon-controls { width: 100%; }
   .ribbon-controls > button { flex: 1; }
   .audit-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

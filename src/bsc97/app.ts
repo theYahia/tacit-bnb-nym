@@ -248,7 +248,6 @@ for (const [mode, ids] of Object.entries(MODE_MAP) as [WorkspaceMode, { btnId: s
   btn(ids.btnId).addEventListener('click', () => switchMode(mode));
 }
 btn('header-tunnel-tag').addEventListener('click', () => switchMode('audit'));
-btn('btn-goto-agent-from-wallet').addEventListener('click', () => switchMode('agent'));
 
 // ─── Live Browser Resource Auditor (PerformanceObserver) ──────────────────────
 const rpcOrigins = new Set(TESTNET_RPCS.map((url) => new URL(url).origin));
@@ -526,7 +525,9 @@ function applyCheckpointPreview(): void {
   el('wallet-pool-label').textContent = p.label;
   el('action-asset-badge').textContent = p.symbol;
   el('wallet-pool-summary').textContent = `Pool: ${p.defaultPoolBal} · ${p.checkpoint.leavesCount} leaves`;
-  el('wallet-sync-badge').textContent = 'Checkpoint ready';
+  const syncBadge = el('wallet-sync-badge');
+  syncBadge.textContent = 'Checkpoint ready';
+  syncBadge.hidden = true;
   inputEl('action-amount').value = p.quickChips[0] ?? '0.0003';
   inputEl('req-uri-amount').value = p.id === 'tusd' ? '5' : '0.0003';
 
@@ -554,9 +555,8 @@ function selectAsset(next: 'tbnb' | 'tusd'): void {
   setProgress('prove-progress-wrap', 'prove-progress-bar', null);
   el('m-proof').textContent = 'Not run';
   el('m-prove-ms').textContent = '-';
-  el('prove-feedback').textContent = ephemeralKeys === null
-    ? 'Open a stealth wallet on the left to generate a proof.'
-    : '';
+  el('proof-summary').hidden = true;
+  el('prove-feedback').textContent = '';
   el('broadcast-feedback').textContent = '';
   const txLink = el('broadcast-tx-link');
   txLink.hidden = true;
@@ -579,14 +579,24 @@ function updateHeaderBadge(): void {
       : '0 Leaks';
 }
 
+let proveBusy = false;
+
 function syncWalletControls(): void {
   const hasWallet = ephemeralKeys !== null;
   const hasTunnel = nymTransport !== null && nymTransport.state() === 'ready';
-  btn('btn-copy-bp1').disabled = !hasWallet;
-  btn('btn-req-uri-toggle').disabled = !hasWallet;
+  const copyBtn = btn('btn-copy-bp1');
+  copyBtn.disabled = !hasWallet;
+  copyBtn.hidden = !hasWallet;
+  const reqBtn = btn('btn-req-uri-toggle');
+  reqBtn.disabled = !hasWallet;
+  reqBtn.hidden = !hasWallet;
   btn('btn-env-export').disabled = !hasWallet;
-  btn('btn-rescan-bal').disabled = !(hasWallet && (hasTunnel || liveHistory !== null));
-  btn('btn-prove').disabled = !hasWallet;
+  btn('btn-enroll').textContent = hasWallet ? 'Rotate Stealth Key' : 'Create Stealth Wallet';
+  const canRescan = hasWallet && (hasTunnel || liveHistory !== null);
+  const rescanBtn = btn('btn-rescan-bal');
+  rescanBtn.disabled = !canRescan;
+  rescanBtn.hidden = !canRescan;
+  btn('btn-prove').disabled = proveBusy;
   btn('btn-broadcast').disabled = preparedTx === null || liveHistory === null;
   btn('btn-scan-pool').textContent = hasTunnel ? 'Rescan Pool' : 'Connect Nym';
   const resetBtn = btn('btn-reset-tunnel');
@@ -813,7 +823,9 @@ async function runPoolScanOverNym(): Promise<void> {
       ? `${queryMs} ms (${totalMs} ms cold)`
       : (lastTunnelConnectMs !== null ? `${queryMs} ms warm (${lastTunnelConnectMs} ms cold)` : `${queryMs} ms warm`);
     el('wallet-pool-summary').textContent = `Pool: ${formatUnits(snapshot.poolBalanceWei, p.symbol)} · ${history.leaves.length} leaves`;
-    el('wallet-sync-badge').textContent = `Live · ${queryMs} ms`;
+    const syncBadge = el('wallet-sync-badge');
+    syncBadge.textContent = `Live · ${queryMs} ms`;
+    syncBadge.hidden = false;
     updateShieldedBalanceDisplay();
     routeViz.dataset.active = 'ok';
     asciiViz.setState('ok');
@@ -1101,11 +1113,13 @@ btn('btn-rescan-bal').addEventListener('click', (): void => {
 });
 
 async function runLocalGroth16Prove(): Promise<void> {
+  if (ephemeralKeys === null || privateWallet === null) {
+    enrollFreshWallet();
+  }
   if (ephemeralKeys === null || privateWallet === null) return;
   const p = activeProfile();
   const epoch = assetEpoch;
-  const proveBtn = btn('btn-prove');
-  proveBtn.disabled = true;
+  proveBusy = true;
   preparedTx = null;
   syncWalletControls();
   const t0 = performance.now();
@@ -1179,6 +1193,7 @@ async function runLocalGroth16Prove(): Promise<void> {
     setProgress('prove-progress-wrap', 'prove-progress-bar', null);
     el('m-proof').textContent = `VERIFIED (${action}) · sha256: ${hexOf(new Uint8Array(digest)).slice(0, 14)}…`;
     el('m-prove-ms').textContent = `${(calldata.length - 2) / 2} B · ${ms} ms`;
+    el('proof-summary').hidden = false;
     setFeedback('prove-feedback', `Groth16 ${action} proof verified locally in ${ms} ms.`, 'ok');
     setStatus(`Groth16 ${action} proof verified locally (${ms} ms).`, 'ok');
   } catch (error) {
@@ -1190,7 +1205,7 @@ async function runLocalGroth16Prove(): Promise<void> {
     throw error;
   } finally {
     asciiViz.setProving(false);
-    proveBtn.disabled = false;
+    proveBusy = false;
     syncWalletControls();
   }
 }

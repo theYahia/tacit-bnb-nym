@@ -66,7 +66,7 @@
                 <h2 id="wallet-heading">Shielded Balance</h2>
                 <p class="panel-sub">Proved on your device · recovered from your key · no 0x</p>
               </div>
-              <button type="button" id="btn-rescan-bal" class="btn-ghost btn-sm" disabled>Rescan</button>
+              <button type="button" id="btn-rescan-bal" class="btn-ghost btn-sm" hidden disabled>Rescan</button>
             </div>
 
             <div class="balance-hero">
@@ -74,23 +74,20 @@
               <div class="balance-value" id="m-priv-bal">0.000000 tBNB</div>
               <div class="balance-meta">
                 <span class="soft-badge" id="m-priv-notes">0 notes</span>
-                <span class="soft-badge soft-badge-ok" id="wallet-sync-badge">Checkpoint ready</span>
+                <span class="soft-badge soft-badge-ok" id="wallet-sync-badge" hidden>Checkpoint ready</span>
               </div>
             </div>
 
             <div class="identity-block">
               <div class="field-caption">
                 <span>Stealth Address (bp1)</span>
-                <button type="button" id="btn-req-uri-toggle" class="btn-ghost btn-sm" disabled>Request</button>
+                <button type="button" id="btn-req-uri-toggle" class="btn-ghost btn-sm" hidden disabled>Request</button>
               </div>
               <div class="address-row">
-                <code class="bp1-value" id="m-bp1" data-enrolled="false">No wallet open yet</code>
-                <button type="button" id="btn-copy-bp1" class="btn-secondary btn-sm" disabled>Copy</button>
+                <code class="bp1-value" id="m-bp1" data-enrolled="false">Generated automatically on first proof</code>
+                <button type="button" id="btn-copy-bp1" class="btn-secondary btn-sm" hidden disabled>Copy</button>
               </div>
-              <div class="btn-row-2">
-                <button type="button" id="btn-enroll" class="btn-secondary">Open Stealth Wallet</button>
-                <button type="button" id="btn-goto-agent-from-wallet" class="btn-ghost">Agent P2P →</button>
-              </div>
+              <button type="button" id="btn-enroll" class="btn-secondary btn-full">Create Stealth Wallet</button>
             </div>
 
             <div id="req-uri-panel" class="drawer-body" hidden>
@@ -180,11 +177,11 @@
               </div>
             </div>
 
-            <button type="button" id="btn-prove" class="btn-primary btn-lg btn-full" disabled>Generate Groth16 Proof</button>
+            <button type="button" id="btn-prove" class="btn-primary btn-lg btn-full">Generate Groth16 Proof</button>
             <div class="progress-track" id="prove-progress-wrap" hidden><div class="progress-fill" id="prove-progress-bar"></div></div>
-            <p id="prove-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite">Open a stealth wallet on the left to generate a proof.</p>
+            <p id="prove-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
 
-            <dl class="proof-summary">
+            <dl class="proof-summary" id="proof-summary" hidden>
               <div><dt>ZK Proof</dt><dd id="m-proof">Not run</dd></div>
               <div><dt>Calldata</dt><dd id="m-prove-ms">-</dd></div>
             </dl>
@@ -243,7 +240,7 @@
               <div class="address-row"><code class="bp1-value" id="agent-buyer-bp1">Initializing…</code></div>
             </div>
 
-            <button type="button" id="btn-agent-pay" class="btn-primary btn-full" disabled>2. Pay Privately</button>
+            <button type="button" id="btn-agent-pay" class="btn-ghost btn-sm btn-full" disabled>2. Pay Privately</button>
             <div class="progress-track" id="agent-pay-progress-wrap" hidden><div class="progress-fill" id="agent-pay-progress-bar"></div></div>
             <p class="faucet-hint">Proves a Groth16 transfer locally with encrypted change and issues a <code class="mono">tacit-receipt/1</code>.</p>
           </article>
@@ -254,11 +251,11 @@
                 <h2>Privacy Channel</h2>
                 <span class="soft-badge soft-badge-ok">No 0x</span>
               </div>
-              <ul class="bridge-list">
-                <li><strong>On-chain</strong><span>Nullifiers, leaves, and 65B ciphertext only. Sender, receiver, and amount stay hidden.</span></li>
-                <li><strong>Network</strong><span>Routed via Nym 3-hop mixnet. Zero direct RPC or IP correlation.</span></li>
-                <li><strong>Receipt</strong><span>Unlocks Seller's API via <code class="mono">verifyPayment()</code> without revealing Agent A.</span></li>
-              </ul>
+              <div class="bridge-pills">
+                <span class="soft-badge">65B ciphertext</span>
+                <span class="soft-badge">Nym 3-hop</span>
+                <span class="soft-badge">verifyPayment()</span>
+              </div>
             </div>
 
             <div class="receipt-box">
@@ -301,8 +298,8 @@
             </div>
 
             <div class="btn-row-2">
-              <button type="button" id="btn-agent-invoice" class="btn-secondary">1. Issue Invoice</button>
-              <button type="button" id="btn-agent-verify" class="btn-secondary" disabled>3. Verify &amp; Unlock</button>
+              <button type="button" id="btn-agent-invoice" class="btn-ghost btn-sm">1. Issue Invoice</button>
+              <button type="button" id="btn-agent-verify" class="btn-ghost btn-sm" disabled>3. Verify &amp; Unlock</button>
             </div>
 
             <div class="uri-paste-row">
@@ -331,22 +328,26 @@
           </div>
         </section>
 
-        <section class="panel" aria-label="Developer SDK, MCP Server, and CLI integration">
-          <div class="panel-bar">
-            <h2>Developer Integration</h2>
-            <div class="tabs" role="tablist">
-              <button type="button" class="tab" role="tab" id="agent-dev-tab-sdk" aria-selected="true" aria-controls="agent-dev-sdk">SDK</button>
-              <button type="button" class="tab" role="tab" id="agent-dev-tab-mcp" aria-selected="false" aria-controls="agent-dev-mcp">MCP (9 Tools)</button>
-              <button type="button" class="tab" role="tab" id="agent-dev-tab-cli" aria-selected="false" aria-controls="agent-dev-cli">CLI &amp; Proxy</button>
+        <details class="panel dev-drawer" aria-label="Developer SDK, MCP Server, and CLI integration">
+          <summary class="dev-drawer-summary">
+            <span>Developer Integration · SDK, MCP (9 Tools) &amp; Nym Proxy</span>
+          </summary>
+          <div class="dev-drawer-body">
+            <div class="panel-bar">
+              <span class="subbar-meta">Drop-in modules for TypeScript, LLM MCP agents, and CLI</span>
+              <div class="tabs" role="tablist">
+                <button type="button" class="tab" role="tab" id="agent-dev-tab-sdk" aria-selected="true" aria-controls="agent-dev-sdk">SDK</button>
+                <button type="button" class="tab" role="tab" id="agent-dev-tab-mcp" aria-selected="false" aria-controls="agent-dev-mcp">MCP (9 Tools)</button>
+                <button type="button" class="tab" role="tab" id="agent-dev-tab-cli" aria-selected="false" aria-controls="agent-dev-cli">CLI &amp; Proxy</button>
+              </div>
             </div>
-          </div>
 
-          <div id="agent-dev-sdk" role="tabpanel" aria-labelledby="agent-dev-tab-sdk">
-            <div class="code-header">
-              <span class="subbar-meta"><code>src/sdk/tacit-agent-pay.ts</code></span>
-              <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-sdk">Copy</button>
-            </div>
-            <pre class="code-snippet" id="code-agent-sdk">import { createAgentWallet, parseTacitPayUri, verifyPrivateReceipt } from './src/sdk/tacit-agent-pay';
+            <div id="agent-dev-sdk" role="tabpanel" aria-labelledby="agent-dev-tab-sdk">
+              <div class="code-header">
+                <span class="subbar-meta"><code>src/sdk/tacit-agent-pay.ts</code></span>
+                <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-sdk">Copy</button>
+              </div>
+              <pre class="code-snippet" id="code-agent-sdk">import { createAgentWallet, parseTacitPayUri, verifyPrivateReceipt } from './src/sdk/tacit-agent-pay';
 
 const seller = createAgentWallet(); // ephemeral bp1… stealth ID (0x-free)
 const { uri } = seller.createInvoice({ assetSymbol: 'tUSD', amount: '5', memo: 'inference-42' });
@@ -354,32 +355,33 @@ const { uri } = seller.createInvoice({ assetSymbol: 'tUSD', amount: '5', memo: '
 const { build, receipt } = buyer.preparePrivatePayment({ history, invoice: parseTacitPayUri(uri) });
 // Prove Groth16 locally &amp; broadcast via Nym mixnet -&gt; hand receipt to Seller
 const { unlocked, verifiedAmountWei } = verifyPrivateReceipt(receipt, liveCanonicalHistory);</pre>
-          </div>
-
-          <div id="agent-dev-mcp" role="tabpanel" aria-labelledby="agent-dev-tab-mcp" hidden>
-            <div class="code-header">
-              <span class="subbar-meta"><code>scripts/tacit-mcp-server.ts</code> · stdio JSON-RPC</span>
-              <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-mcp">Copy</button>
             </div>
-            <pre class="code-snippet" id="code-agent-mcp">npm run agent:mcp
+
+            <div id="agent-dev-mcp" role="tabpanel" aria-labelledby="agent-dev-tab-mcp" hidden>
+              <div class="code-header">
+                <span class="subbar-meta"><code>scripts/tacit-mcp-server.ts</code> · stdio JSON-RPC</span>
+                <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-mcp">Copy</button>
+              </div>
+              <pre class="code-snippet" id="code-agent-mcp">npm run agent:mcp
 # 9 MCP tools exposed:
 #  nym_agent_create_identity  · nym_agent_create_invoice
 #  nym_agent_pay_private      · nym_agent_verify_receipt
 #  nym_bsc_evaluate_policy    · nym_bsc_pool_checkpoint
 #  nym_bsc_build_multicall3   · nym_bsc_prove_shielded_action · nym_bsc_egress_boundaries</pre>
-          </div>
-
-          <div id="agent-dev-cli" role="tabpanel" aria-labelledby="agent-dev-tab-cli" hidden>
-            <div class="code-header">
-              <span class="subbar-meta">CLI settlement, Nym RPC proxy &amp; airlock audit</span>
-              <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-cli">Copy</button>
             </div>
-            <pre class="code-snippet" id="code-agent-cli">npm run agent:p2p      # Live 2-Agent A2A private P2P via Nym + Groth16 + CDP worker audit
+
+            <div id="agent-dev-cli" role="tabpanel" aria-labelledby="agent-dev-tab-cli" hidden>
+              <div class="code-header">
+                <span class="subbar-meta">CLI settlement, Nym RPC proxy &amp; airlock audit</span>
+                <button type="button" class="btn-ghost btn-sm" data-copy-target="code-agent-cli">Copy</button>
+              </div>
+              <pre class="code-snippet" id="code-agent-cli">npm run agent:p2p      # Live 2-Agent A2A private P2P via Nym + Groth16 + CDP worker audit
 npm run proxy:nym      # http://127.0.0.1:8545 fail-closed Nym JSON-RPC proxy (MetaMask / cast / viem)
 npm run agent:demo     # Autonomous shielded payout policy agent
 npm run audit:airlock  # OS DNS-sinkhole + /proc/net/tcp zero-leak verification</pre>
+            </div>
           </div>
-        </section>
+        </details>
       </section>
 
       <!-- ═══ MODE 3: SECURITY & ROUTING AUDIT ══════════════════════════════ -->

@@ -238,6 +238,7 @@ function switchMode(next: WorkspaceMode): void {
     btn(ids.btnId).setAttribute('aria-selected', String(selected));
     el(ids.panelId).hidden = !selected;
   }
+  window.scrollTo(0, 0);
   if (next === 'audit') {
     requestAnimationFrame(() => { asciiViz.resize(); });
   }
@@ -587,6 +588,7 @@ function syncWalletControls(): void {
   btn('btn-rescan-bal').disabled = !(hasWallet && (hasTunnel || liveHistory !== null));
   btn('btn-prove').disabled = !hasWallet;
   btn('btn-broadcast').disabled = preparedTx === null || liveHistory === null;
+  btn('btn-scan-pool').textContent = hasTunnel ? 'Rescan Pool' : 'Connect Nym';
   const resetBtn = btn('btn-reset-tunnel');
   resetBtn.disabled = nymTransport === null;
   resetBtn.hidden = nymTransport === null;

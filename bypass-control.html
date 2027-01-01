@@ -19,15 +19,15 @@
           </span>
           <span>Tacit × Nym</span>
         </a>
-        <span class="chain-pill">HTTP CSP Control</span>
+        <span class="chain-pill">CSP Control</span>
       </div>
       <nav class="nav" aria-label="Primary">
-        <a href="/">Shielded Wallet</a>
-        <a href="/bypass-control.html" aria-current="page">HTTP CSP Lab</a>
-        <a href="/preflight.html">Direct vs Nym</a>
+        <a href="/">Wallet</a>
+        <a href="/bypass-control.html" aria-current="page">CSP Lab</a>
+        <a href="/preflight.html">Preflight</a>
       </nav>
       <div class="topbar-right">
-        <span class="soft-badge soft-badge-warn">JS Guard Omitted</span>
+        <span class="soft-badge soft-badge-warn">No JS Guard</span>
       </div>
     </header>
 
@@ -35,7 +35,7 @@
       <div class="section-head">
         <div>
           <h1>HTTP CSP Control</h1>
-          <p>JS guard is intentionally absent here. Proves browser HTTP <code>Content-Security-Policy</code> alone blocks clearnet RPC/Echo while Nym <code>wss:</code> traffic succeeds.</p>
+          <p>No JS guard — clearnet blocked purely by HTTP CSP; Nym passes.</p>
         </div>
       </div>
 
@@ -49,7 +49,7 @@
 
       <section class="csp-grid" aria-label="CSP verification panels">
         <div class="panel">
-          <div class="panel-bar"><h2>Guard Status</h2></div>
+          <div class="panel-bar"><h2>Status</h2></div>
           <dl class="wallet-meta">
             <div><dt>fetch writable</dt><dd id="csp-fetch-writable">Checking…</dd></div>
             <div><dt>CSP Violations</dt><dd id="csp-violation-count">0</dd></div>
@@ -58,7 +58,7 @@
         </div>
 
         <div class="panel">
-          <div class="panel-bar"><h2>Direct Requests (Blocked)</h2></div>
+          <div class="panel-bar"><h2>Direct (Blocked)</h2></div>
           <div class="btn-row-2">
             <button type="button" id="btn-csp-fetch" class="btn-primary">fetch(RPC)</button>
             <button type="button" id="btn-csp-xhr" class="btn-secondary">XHR(Echo)</button>
@@ -72,7 +72,7 @@
         </div>
 
         <div class="panel">
-          <div class="panel-bar"><h2>Nym Mixnet (Allowed)</h2></div>
+          <div class="panel-bar"><h2>Nym (Allowed)</h2></div>
           <button type="button" id="btn-csp-nym" class="btn-primary btn-full">Run Nym Check</button>
           <p id="csp-nym-feedback" class="inline-feedback block-feedback" role="status" aria-live="polite"></p>
           <dl class="wallet-meta">

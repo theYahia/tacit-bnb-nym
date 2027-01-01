@@ -76,7 +76,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
   tbnb: Object.freeze({
     id: 'tbnb',
     symbol: 'tBNB',
-    label: 'Tacit Pay Pool · tBNB',
+    label: 'tBNB Pool',
     pool: BSC97_POOL_CHECKPOINT.pool,
     token: ZERO,
     deployBlock: '0x8ff90f1',
@@ -91,7 +91,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
   tusd: Object.freeze({
     id: 'tusd',
     symbol: 'tUSD',
-    label: 'Tacit Pay Pool · tUSD BEP-20',
+    label: 'tUSD Pool',
     pool: BSC97_BEP20_CHECKPOINT.pool,
     token: BSC97_BEP20_CHECKPOINT.bep20Contract,
     deployBlock: BSC97_BEP20_CHECKPOINT.deployBlock,
@@ -454,35 +454,29 @@ function syncActionModeUi(): void {
   amtLabel.textContent = `Amount (${p.symbol})`;
 
   helper.textContent = '';
-  const lead = document.createElement('strong');
   if (mode === 'deposit') {
     extra.hidden = true;
     uriRow.hidden = true;
-    lead.textContent = 'Deposit: ';
-    helper.appendChild(lead);
-    helper.appendChild(document.createTextNode(
-      p.id === 'tbnb'
-        ? 'shields 0.001 tBNB into a private note owned by your bp1 key.'
-        : 'shields a BEP-20 tUSD note owned by your bp1 key.',
-    ));
+    helper.textContent = p.id === 'tbnb'
+      ? 'Shield 0.001 tBNB with a local ZK proof (0 gas to test).'
+      : 'Shield BEP-20 tUSD with a local ZK proof (0 gas to test).';
+    btn('btn-prove').textContent = 'Prove Deposit';
   } else if (mode === 'payment') {
     extra.hidden = false;
     uriRow.hidden = false;
-    recLabel.textContent = 'Recipient Stealth Address (bp1)';
+    recLabel.textContent = 'Recipient (bp1)';
     recInput.placeholder = 'bp1…';
     recInput.maxLength = 203;
-    lead.textContent = 'Private Send: ';
-    helper.appendChild(lead);
-    helper.appendChild(document.createTextNode('transfers bp1 → bp1 with hidden sender, receiver, amount, and encrypted change.'));
+    helper.textContent = 'Private bp1 → bp1 transfer. Amount & parties stay hidden.';
+    btn('btn-prove').textContent = 'Prove Send';
   } else {
     extra.hidden = false;
     uriRow.hidden = true;
     recLabel.textContent = 'Exit Address (0x)';
     recInput.placeholder = '0x… fresh address';
     recInput.maxLength = 42;
-    lead.textContent = 'Gasless Exit: ';
-    helper.appendChild(lead);
-    helper.appendChild(document.createTextNode('withdraws to a fresh 0x address with no gas needed; relayer fee is bound inside the ZK proof.'));
+    helper.textContent = 'Withdraw to a fresh 0x address with no gas needed.';
+    btn('btn-prove').textContent = 'Prove Exit';
   }
   renderQuickChips();
 }
@@ -573,10 +567,10 @@ function updateHeaderBadge(): void {
   const label = el('header-tunnel-label');
   const st = nymTransport?.state() ?? 'idle';
   label.textContent = st === 'ready'
-    ? 'Nym Ready · 0 Leaks'
+    ? 'Nym Live'
     : st === 'failed'
-      ? 'Fail-Closed'
-      : '0 Leaks';
+      ? 'Offline'
+      : 'Private';
 }
 
 let proveBusy = false;
@@ -591,14 +585,14 @@ function syncWalletControls(): void {
   reqBtn.disabled = !hasWallet;
   reqBtn.hidden = !hasWallet;
   btn('btn-env-export').disabled = !hasWallet;
-  btn('btn-enroll').textContent = hasWallet ? 'Rotate Stealth Key' : 'Create Stealth Wallet';
+  btn('btn-enroll').textContent = hasWallet ? 'Rotate' : 'New Key';
   const canRescan = hasWallet && (hasTunnel || liveHistory !== null);
   const rescanBtn = btn('btn-rescan-bal');
   rescanBtn.disabled = !canRescan;
   rescanBtn.hidden = !canRescan;
   btn('btn-prove').disabled = proveBusy;
   btn('btn-broadcast').disabled = preparedTx === null || liveHistory === null;
-  btn('btn-scan-pool').textContent = hasTunnel ? 'Rescan Pool' : 'Connect Nym';
+  btn('btn-scan-pool').textContent = hasTunnel ? 'Rescan' : 'Connect Nym';
   const resetBtn = btn('btn-reset-tunnel');
   resetBtn.disabled = nymTransport === null;
   resetBtn.hidden = nymTransport === null;
@@ -1492,10 +1486,10 @@ btn('btn-judge-audit').addEventListener('click', (): void => {
       setAuditStep('step-zk', 'ok', '5. Groth16');
 
       const sec = ((performance.now() - t0) / 1000).toFixed(1);
-      setStatus(`Judge Audit passed in ${sec}s · 0 direct leaks · Nym, Multicall3, 9/9 Guard, Echo & Groth16 verified.`, 'ok');
+      setStatus(`Audit passed (${sec}s) · 5/5 checks · 0 leaks.`, 'ok');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'AUDIT_FAILED';
-      setStatus(`Judge Audit stopped (fail-closed, 0 clearnet fallback): ${msg}`, 'error');
+      setStatus(`Audit stopped (0 fallback): ${msg}`, 'error');
     } finally {
       auditBtn.disabled = false;
       syncWalletControls();

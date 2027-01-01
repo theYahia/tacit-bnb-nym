@@ -8,10 +8,10 @@
 
 ## 1. Mandatory 4 Links Checklist
 
-- [x] **Codebase URL:** `https://github.com/theYahia/tacit-bnb-nym` (`GPL-3.0-only`)
+- [x] **Codebase URL:** `https://github.com/theYahia/tacit-bnb-nym` (`GPL-3.0-only`, `PUBLIC`)
 - [x] **Live App Website URL:** `https://tacit-bnb-nym.vercel.app` *(Vercel live deploy verified `2027-01-01` via `curl -sI` — Brotli `br`, exact HTTP CSP, worker CSP, `28,558,285 B` `.zkey` `immutable` — and live Playwright page+worker CDP audit: `5/5` Judge Audit, `9/9` vectors, `/bypass-control.html` PASS, `0` leaks)*
-- [ ] **Video Pitch URL (2:45):** *(Record using shot-by-shot script below)*
-- [ ] **X (Twitter) Introduction Post URL:** *(Publish thread below once Live URL + Video clip are ready)*
+- [x] **Video Pitch URL (EN HD MP4, Release `v1.0.0`):** `https://github.com/theYahia/tacit-bnb-nym/releases/download/v1.0.0/tacit-nym-pitch-en.mp4` *(also upload this exact MP4 as Unlisted YouTube / Loom if HackQuest requires a streaming embed URL)*
+- [ ] **X (Twitter) Introduction Post URL:** *(Publish thread below with `tacit-nym-pitch-en.mp4` attached, then paste tweet URL into HackQuest)*
 
 ---
 

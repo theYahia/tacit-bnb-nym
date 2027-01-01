@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/theYahia/tacit-bnb-nym/actions/workflows/ci.yml/badge.svg)](https://github.com/theYahia/tacit-bnb-nym/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-tacit--bnb--nym.vercel.app-10b981)](https://tacit-bnb-nym.vercel.app)
+[![Demo Video](https://img.shields.io/badge/Pitch%20Video-HD%20MP4%20(v1.0.0)-f0b90b)](https://github.com/theYahia/tacit-bnb-nym/releases/download/v1.0.0/tacit-nym-pitch-en.mp4)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](./LICENSE)
 [![Contracts: 4× Sourcify Exact Match](https://img.shields.io/badge/BSC%20Testnet%2097-4%C3%97%20Sourcify%20Exact%20Match-brightgreen)](https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84)
 [![Nym Mixnet](https://img.shields.io/badge/Nym%20Mixnet-%40nymproject%2Fmix--fetch%203.1.2-c9ef65)](./ROUTING-REPORT.md)
@@ -13,12 +14,24 @@
 > 2. **On-Chain Privacy (Groth16 BN254 Poseidon Pools):** **4 Sourcify Exact-Match verified contracts** on BSC Testnet supporting shielded deposits, private transfers with encrypted change, and unlinkable exits for both **native `tBNB`** and **BEP-20 `tUSD`**—including a **live gasless relayer exit delivering `29 tUSD` to a fresh `0 tBNB` address** (`1 tUSD` ZK-bound relayer fee).
 > 3. **Universal Wallet, App & Anonymous Agent P2P Payments:** Modern 3-mode dark-fintech app at `/` (**`Wallet`** · **`Agent P2P`** · **`Security Audit`**) with **1-Click 60-Second Judge Audit** (0 tBNB), interactive **Anonymous Agent-to-Agent (`bp1 → bp1`) P2P Settlement + stateless `verifyPayment` receipts** (live on-chain tx [`0x06bf…181e`](https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e)), **Multicall3 batching (`2.96×` faster over Nym)**, drop-in **EIP-1193 Nym BNB Provider**, fail-closed **Local Nym JSON-RPC Proxy** (`cast` verified), and a **9-tool MCP Server** for AI agents.
 
-- **Live Production App (Vercel · Strict HTTP CSP + 0 Direct Leaks):** **https://tacit-bnb-nym.vercel.app** ([Pure HTTP CSP Lab](https://tacit-bnb-nym.vercel.app/bypass-control.html) · [Direct vs Nym Preflight](https://tacit-bnb-nym.vercel.app/preflight.html))
+- **Live Production App (Vercel · Strict HTTP CSP + 0 Direct Leaks):** **https://tacit-bnb-nym.vercel.app** ([CSP Lab](https://tacit-bnb-nym.vercel.app/bypass-control.html) · [Direct vs Nym Preflight](https://tacit-bnb-nym.vercel.app/preflight.html))
+- **Live Pitch Video (HD 1440×900 MP4):** **[Watch / Download `tacit-nym-pitch-en.mp4` (`v1.0.0`)](https://github.com/theYahia/tacit-bnb-nym/releases/download/v1.0.0/tacit-nym-pitch-en.mp4)**
 - **Full Nym Routing Report (`NYM-01`..`NYM-07` + 88-run 4-flow benchmark + OS airlock + 14 live txs):** [`ROUTING-REPORT.md`](./ROUTING-REPORT.md)
 - **User & Judge Quick-Run Guide:** [`USER-GUIDE.md`](./USER-GUIDE.md)
 - **CI-Verified Redacted Live JSON Receipts:** [`reports/manifest.json`](./reports/manifest.json) · [`reports/`](./reports/)
 - **Verified Solidity Contracts & Foundry Tests:** [`contracts/`](./contracts/) (`TacitEvmPool.sol`, `TransactVerifier.sol`, `MockBep20.sol`, `TacitEvmPool.t.sol`)
 - **Third-Party Licenses & Ceremony Provenance:** [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
+
+---
+
+## 60-Second Judge Verification Path (0 tBNB · Zero-Install Report Check)
+
+| Step | Time | Action | What It Proves |
+|---|---:|---|---|
+| **1. Zero-Install Evidence Check** | `5 s` | `node --experimental-strip-types scripts/verify-report-consistency.ts` *(Node >= 22, zero `npm install`)* | Cross-checks [`reports/manifest.json`](./reports/manifest.json) against `ROUTING-REPORT.md` & `README.md`: `3/3` echo IP diff, `auditedWorkerTargets >= 1`, `osProcNetTcpBlockedMatches === 0`, `88` benchmark runs, `0` direct RPC/Echo/socket leaks across all **14 live BSC97 txs**. |
+| **2. Live Browser `60s Audit`** | `45 s` | Open **https://tacit-bnb-nym.vercel.app** → click **`60s Audit`** *(with DevTools → Network open)* | Live `@nymproject/mix-fetch` 3-hop handshake → canonical **Multicall3** (`0x61 · BSC97 LIVE`) → **9/9 clearnet & realm-escape vectors `BLOCKED`** → redacted Nym Echo → local **Groth16 BN254 proof** (`0` direct requests). |
+| **3. Anonymous Agent P2P + Pure HTTP CSP** | `15 s` | Click **`Agent P2P` → `Run Demo`** (and open [`/bypass-control.html`](https://tacit-bnb-nym.vercel.app/bypass-control.html)) | Real client-side `bp1 → bp1` Groth16 transfer + `verifyPayment()` unlock (`HTTP 402 → 200`), plus independent pure-HTTP CSP negative control (JS guard omitted: clearnet blocked `2/2`, Nym returns `0x61`). |
+| **4. 4× Sourcify Exact Match & 14 Live Txs** | `10 s` | Inspect [Sourcify `#64023824`](https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84), gasless exit [`0x1948…ec8b`](https://testnet.bscscan.com/tx/0x19487e9da2d8394ea0990274d985be9e9389b521b7799ac130346f597482ec8b), and A2A tx [`0x06bf…181e`](https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e) | Unlike RPC-only proxies that leave `0x → 0x` amounts & graphs completely public on BscScan, **Tacit × Nym** hides **both network metadata (Nym 3-hop) AND on-chain flows (Groth16 pools + gasless BEP-20 exit to `0 tBNB` + `0x`-free A2A P2P)**. |
 
 ---
 

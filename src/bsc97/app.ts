@@ -76,7 +76,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
   tbnb: Object.freeze({
     id: 'tbnb',
     symbol: 'tBNB',
-    label: 'Native tBNB Pool',
+    label: 'Tacit Pay Pool · tBNB',
     pool: BSC97_POOL_CHECKPOINT.pool,
     token: ZERO,
     deployBlock: '0x8ff90f1',
@@ -91,7 +91,7 @@ const POOL_PROFILES: Readonly<Record<'tbnb' | 'tusd', PoolAssetProfile>> = Objec
   tusd: Object.freeze({
     id: 'tusd',
     symbol: 'tUSD',
-    label: 'BEP-20 tUSD Pool',
+    label: 'Tacit Pay Pool · tUSD BEP-20',
     pool: BSC97_BEP20_CHECKPOINT.pool,
     token: BSC97_BEP20_CHECKPOINT.bep20Contract,
     deployBlock: BSC97_BEP20_CHECKPOINT.deployBlock,
@@ -482,7 +482,7 @@ function syncActionModeUi(): void {
     recInput.maxLength = 42;
     lead.textContent = 'Gasless Exit: ';
     helper.appendChild(lead);
-    helper.appendChild(document.createTextNode('withdraws to a fresh 0x address; relayer fee is bound inside the ZK proof.'));
+    helper.appendChild(document.createTextNode('withdraws to a fresh 0x address with no gas needed; relayer fee is bound inside the ZK proof.'));
   }
   renderQuickChips();
 }

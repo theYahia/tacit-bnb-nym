@@ -33,6 +33,8 @@ All measurements were produced live against our deployed, **Sourcify Exact-Match
 
 ## 1. Outbound-Flow Inventory & Explicit Clearnet Exceptions
 
+> **Why Nym strictly upgrades Tacit's upstream network route:** Upstream Tacit Pay Pool (`tacit.finance/pay/eth/`) relies on 1-hop project-run HTTP forwarders and ephemeral Nostr relays (where Tacit's own `PRIVATE-ROUTE-NOSTR.md` notes that *"timing is the signal that remains"* and *no BNB Chain / opBNB deployment exists*). **Tacit × Nym** deploys the frozen `TacitEvmPool` contract natively to BSC Testnet (`0x61`) and opBNB (`0x15eb`) while replacing 1-hop forwarders with **decentralized 3-hop Nym Sphinx mixing (cover traffic + Poisson timing ON)** enforced by a 9-vector guard, strict HTTP CSP, Worker CDP, and OS airlock.
+
 Every network flow initiated by the protected flagship application (`/`, `/bsc97.html`, `/protected.html`, `/bypass-control.html`) is audited below:
 
 | Flow / Initiator | Destination | Route | Enforced Control | Boundary / Clearnet Exception |
@@ -235,4 +237,4 @@ npm run local:gate                                       # 14-step local Anvil E
 
 - **On-chain metadata:** Tacit breaks the direct deposit-to-exit link via Groth16 commitments/nullifiers and the BEP-20 gasless relayer removes fresh-address gas funding links, but public deposit/withdrawal amounts, block timestamps, and a small testnet anonymity set remain observable on-chain.
 - **Transport boundaries:** Entry-gateway WSS connection timing, `validator.nymtech.net` topology fetches, and initial static asset downloads remain visible to the local network/ISP; Nym hides client IP and RPC destination correlation from BNB RPC providers and external services.
-- **Testnet prototype:** Uses an upstream demo `transact_final.zkey` without an independently audited powers-of-tau ceremony (`THIRD_PARTY_NOTICES.md`). **Testnet only — never use with mainnet funds.**
+- **Ceremony provenance & testnet scope:** Bundles the exact finalized **Tacit EVM Pay Pool public ceremony** `transact_final.zkey` (`28,558,285` B, SHA-256 `40758061…79c4b`, 176 contributions, Bitcoin block `#968,840` beacon; see `THIRD_PARTY_NOTICES.md`), without re-executing full-transcript ceremony replay inside CI. **Unaudited BSC97 hackathon prototype — testnet only, never use with mainnet funds.**

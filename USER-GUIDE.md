@@ -127,7 +127,7 @@ npm run bsc97:bench -- --pairs 10 --out reports/bsc97-4flow-benchmark-2026-12-28
 
 ## 6. Security & Privacy Boundaries
 
-- **Testnet prototype only:** Uses an upstream demo `transact_final.zkey` without an independently audited powers-of-tau ceremony (`THIRD_PARTY_NOTICES.md`). **Never use with mainnet funds.**
+- **Ceremony provenance & testnet scope:** Bundles the exact finalized **Tacit EVM Pay Pool public ceremony** `transact_final.zkey` (`28,558,285` B, SHA-256 `40758061…79c4b`, 176 contributions, Bitcoin block `#968,840` beacon; [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)). **Unaudited BSC97 hackathon prototype — never use with mainnet funds.**
 - **Explicit clearnet exceptions:** Same-origin static assets (`'self'`), Nym topology bootstrap (`https://validator.nymtech.net`), and encrypted Nym entry gateway carrier (`wss:`).
 - **On-chain boundaries:** Tacit breaks the direct deposit-to-exit link via Groth16 commitments/nullifiers and the BEP-20 gasless relayer removes fresh-address gas funding links, while public amounts, block timestamps, entry-gateway timing, and small testnet anonymity sets remain observable.
 - **Legacy local-synthetic harness reference:** Retained in [`docs/LOCAL-SYNTHETIC-GUIDE.md`](./docs/LOCAL-SYNTHETIC-GUIDE.md).

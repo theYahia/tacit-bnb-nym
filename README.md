@@ -16,7 +16,20 @@
 - **User & Judge Quick-Run Guide:** [`USER-GUIDE.md`](./USER-GUIDE.md)
 - **CI-Verified Redacted Live JSON Receipts:** [`reports/manifest.json`](./reports/manifest.json) · [`reports/`](./reports/)
 - **Verified Solidity Contracts & Foundry Tests:** [`contracts/`](./contracts/) (`TacitEvmPool.sol`, `TransactVerifier.sol`, `MockBep20.sol`, `TacitEvmPool.t.sol`)
-- **Third-Party Licenses & Demo Ceremony Notice:** [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
+- **Third-Party Licenses & Ceremony Provenance:** [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
+
+---
+
+## Why Nym for Tacit on BNB Chain (Upstream Delta)
+
+Built on **Tacit's frozen, client-proved EVM Pay Pool** (`TacitEvmPool.sol` + 176-contribution Groth16 ceremony — complementary to Tacit's Ethereum V2 *Starfish* rollup), **Tacit × Nym** brings private payments to BNB Chain and closes the exact network-layer metadata gap documented in upstream Tacit:
+
+| Layer | Upstream Tacit Pay Pool (`tacit.finance/pay`) | **Tacit × Nym (`bnb-nym-demo`)** |
+|---|---|---|
+| **Chains** | Ethereum, Base, Robinhood Chain, MegaETH, Fraxtal (*no BNB Chain / opBNB*) | **BSC Testnet (`0x61`)** (4× Sourcify Exact Match, 14 live txs) + **opBNB Testnet (`0x15eb`)** |
+| **Network Privacy** | 1-hop project-run HTTP forwarders + Nostr relays (*"timing is the signal that remains"*) | **Decentralized Nym 3-hop Sphinx mixnet** (`@nymproject/mix-fetch` v3.1.2, cover + Poisson ON) + **9-vector JS guard + HTTP CSP + Worker CDP + OS airlock (`0` leaks)** |
+| **State Sync Performance** | Sequential JSON-RPC / keeper reads | **Canonical BNB Multicall3 (`0xcA11…CA11`)** batching cuts Nym latency by **`2.96×`** (`5,869 ms → 1,985 ms`) |
+| **AI Agents & Tooling** | Manual web wallet + human task bounties | **Anonymous A2A (`bp1 → bp1`) SDK + `verifyPayment` receipts + 9-tool MCP Server + `proxy:nym` (`cast`/MetaMask)** |
 
 ---
 
@@ -178,5 +191,5 @@ See [`scripts/README.md`](./scripts/README.md) for the complete script inventory
 
 - **Static hosting ready:** Exact HTTP CSP, security headers (`X-DNS-Prefetch-Control: off`, `X-Frame-Options: DENY`), worker CSP, binary MIME, and immutable `.zkey`/`.wasm` cache headers configured in [`vercel.json`](./vercel.json) (Vercel — 100 MB per-file limit, recommended for 27.24 MiB `.zkey`) and [`public/_headers`](./public/_headers) (Netlify), verified locally under Brotli/gzip via `npm run prod:serve -- --compress`.
 - **Honest privacy limits:** Nym hides browser IP and RPC metadata from RPC providers and Tacit + gasless relayers break on-chain links, while public amounts, block timestamps, a small testnet anonymity set, `validator.nymtech.net` bootstrap traffic, and encrypted `wss:` entry-gateway timing remain observable.
-- **Testnet prototype only:** Uses an upstream demo `transact_final.zkey` without an independently audited trusted-setup ceremony (`THIRD_PARTY_NOTICES.md`). **Never use with mainnet funds.**
-- **License:** `GPL-3.0-only` (`LICENSE`, `COPYING`) — see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+- **Ceremony provenance & testnet scope:** Bundles the exact finalized **Tacit EVM Pay Pool public Groth16 ceremony** `transact_final.zkey` (`28,558,285` bytes, SHA-256 `40758061…79c4b` — 176 contributions from 120 keys, Bitcoin block `#968,840` beacon, IPFS CID `bafybeia6c3…pi7z4a`; see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)). **Our BSC Testnet 97 deployment is an experimental, unaudited hackathon prototype — never use with mainnet funds.**
+- **License:** `GPL-3.0-only` ([`LICENSE`](./LICENSE), [`COPYING`](./COPYING)) — see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

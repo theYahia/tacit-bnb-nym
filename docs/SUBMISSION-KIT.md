@@ -9,7 +9,7 @@
 ## 1. Mandatory 4 Links Checklist
 
 - [x] **Codebase URL:** `https://github.com/theYahia/tacit-bnb-nym` (`GPL-3.0-only`)
-- [ ] **Live App Website URL:** *(Deploy to Vercel from `theYahia/tacit-bnb-nym` — `vercel.json` is auto-detected with exact HTTP CSP & 100 MB asset support; verified locally via `npm run prod:serve -- --compress`)*
+- [x] **Live App Website URL:** `https://tacit-bnb-nym.vercel.app` *(Vercel live deploy verified `2027-01-01` via `curl -sI` — Brotli `br`, exact HTTP CSP, worker CSP, `28,558,285 B` `.zkey` `immutable` — and live Playwright page+worker CDP audit: `5/5` Judge Audit, `9/9` vectors, `/bypass-control.html` PASS, `0` leaks)*
 - [ ] **Video Pitch URL (2:45):** *(Record using shot-by-shot script below)*
 - [ ] **X (Twitter) Introduction Post URL:** *(Publish thread below once Live URL + Video clip are ready)*
 
@@ -45,7 +45,7 @@
 > - Modern 3-mode Wallet / Agent P2P / 60s Judge Audit + Local Nym Proxy (`cast`/MetaMask) + 9-Tool AI Agent MCP Server
 >
 > Repo & Routing Report: https://github.com/theYahia/tacit-bnb-nym
-> Live Demo: [INSERT VERCEL URL]
+> Live Demo: https://tacit-bnb-nym.vercel.app
 >
 > Built for @HackQuest_ #BNBChain #Nym #ZKPrivacy
 

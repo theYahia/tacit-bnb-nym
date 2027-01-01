@@ -1,6 +1,7 @@
 # Tacit × Nym — Full-Stack Privacy for BNB Chain Wallets, Apps & Agents
 
 [![CI](https://github.com/theYahia/tacit-bnb-nym/actions/workflows/ci.yml/badge.svg)](https://github.com/theYahia/tacit-bnb-nym/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-tacit--bnb--nym.vercel.app-10b981)](https://tacit-bnb-nym.vercel.app)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](./LICENSE)
 [![Contracts: 4× Sourcify Exact Match](https://img.shields.io/badge/BSC%20Testnet%2097-4%C3%97%20Sourcify%20Exact%20Match-brightgreen)](https://repo.sourcify.dev/97/0x4486e029C2c4be9eda8C83e423e35339ce731F84)
 [![Nym Mixnet](https://img.shields.io/badge/Nym%20Mixnet-%40nymproject%2Fmix--fetch%203.1.2-c9ef65)](./ROUTING-REPORT.md)
@@ -12,6 +13,7 @@
 > 2. **On-Chain Privacy (Groth16 BN254 Poseidon Pools):** **4 Sourcify Exact-Match verified contracts** on BSC Testnet supporting shielded deposits, private transfers with encrypted change, and unlinkable exits for both **native `tBNB`** and **BEP-20 `tUSD`**—including a **live gasless relayer exit delivering `29 tUSD` to a fresh `0 tBNB` address** (`1 tUSD` ZK-bound relayer fee).
 > 3. **Universal Wallet, App & Anonymous Agent P2P Payments:** Modern 3-mode dark-fintech app at `/` (**`Wallet`** · **`Agent P2P`** · **`Security Audit`**) with **1-Click 60-Second Judge Audit** (0 tBNB), interactive **Anonymous Agent-to-Agent (`bp1 → bp1`) P2P Settlement + stateless `verifyPayment` receipts** (live on-chain tx [`0x06bf…181e`](https://testnet.bscscan.com/tx/0x06bf53f88c62faa4ac69fddc94eb65fded74dbe4bca790e68d8a6e735114181e)), **Multicall3 batching (`2.96×` faster over Nym)**, drop-in **EIP-1193 Nym BNB Provider**, fail-closed **Local Nym JSON-RPC Proxy** (`cast` verified), and a **9-tool MCP Server** for AI agents.
 
+- **Live Production App (Vercel · Strict HTTP CSP + 0 Direct Leaks):** **https://tacit-bnb-nym.vercel.app** ([Pure HTTP CSP Lab](https://tacit-bnb-nym.vercel.app/bypass-control.html) · [Direct vs Nym Preflight](https://tacit-bnb-nym.vercel.app/preflight.html))
 - **Full Nym Routing Report (`NYM-01`..`NYM-07` + 88-run 4-flow benchmark + OS airlock + 14 live txs):** [`ROUTING-REPORT.md`](./ROUTING-REPORT.md)
 - **User & Judge Quick-Run Guide:** [`USER-GUIDE.md`](./USER-GUIDE.md)
 - **CI-Verified Redacted Live JSON Receipts:** [`reports/manifest.json`](./reports/manifest.json) · [`reports/`](./reports/)
@@ -189,7 +191,7 @@ See [`scripts/README.md`](./scripts/README.md) for the complete script inventory
 
 ## Hosting & Honest Boundaries
 
-- **Static hosting ready:** Exact HTTP CSP, security headers (`X-DNS-Prefetch-Control: off`, `X-Frame-Options: DENY`), worker CSP, binary MIME, and immutable `.zkey`/`.wasm` cache headers configured in [`vercel.json`](./vercel.json) (Vercel — 100 MB per-file limit, recommended for 27.24 MiB `.zkey`) and [`public/_headers`](./public/_headers) (Netlify), verified locally under Brotli/gzip via `npm run prod:serve -- --compress`.
+- **Static hosting live on Vercel:** Deployed at **https://tacit-bnb-nym.vercel.app** with exact HTTP CSP, security headers (`X-DNS-Prefetch-Control: off`, `X-Frame-Options: DENY`), worker CSP, binary MIME, and immutable `.zkey` (`28,558,285` B) / `.wasm` cache headers configured in [`vercel.json`](./vercel.json) (and [`public/_headers`](./public/_headers) for Netlify), verified live via `curl -sI` + Playwright page/worker CDP audit (`0` leaks).
 - **Honest privacy limits:** Nym hides browser IP and RPC metadata from RPC providers and Tacit + gasless relayers break on-chain links, while public amounts, block timestamps, a small testnet anonymity set, `validator.nymtech.net` bootstrap traffic, and encrypted `wss:` entry-gateway timing remain observable.
 - **Ceremony provenance & testnet scope:** Bundles the exact finalized **Tacit EVM Pay Pool public Groth16 ceremony** `transact_final.zkey` (`28,558,285` bytes, SHA-256 `40758061…79c4b` — 176 contributions from 120 keys, Bitcoin block `#968,840` beacon, IPFS CID `bafybeia6c3…pi7z4a`; see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)). **Our BSC Testnet 97 deployment is an experimental, unaudited hackathon prototype — never use with mainnet funds.**
 - **License:** `GPL-3.0-only` ([`LICENSE`](./LICENSE), [`COPYING`](./COPYING)) — see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
